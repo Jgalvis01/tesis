@@ -1,0 +1,46 @@
+dataset: "ham10000"  # ham10000, isic2019, ph2
+
+input_mode: "folder"  # folder or single_image
+
+image:
+  target_size: [224, 224]
+  aspect_ratio_strategy: "pad"  # resize, pad, crop
+
+preprocessing:
+  denoise:
+    active: true
+    median_kernel_size: 3
+    remove_hair: true
+  contrast:
+    active: true
+    apply_clahe: true
+    clahe_clip_limit: 2.0
+    illumination_correction: false
+  normalize:
+    active: false  # Se delega al DataLoader de entrenamiento por backbone
+    strategy: "none"
+  roi_segmentation:
+    active: false
+    method: "otsu"
+
+augmentation:
+  active: true  # solo aplica si input_mode=folder y es la partición train
+  n_variants_per_image: 3  # variantes base por imagen (ajustable vía CLI)
+  geometric:
+    rotation_range: [-15, 15]
+    flip_horizontal: true
+    flip_vertical: true
+    translation_fraction: 0.1
+    zoom_range: [0.9, 1.1]
+    shear_range: 0.1
+  photometric:
+    brightness_delta: 0.1
+    contrast_delta: 0.1
+    saturation_delta: 0.1
+  class_balance:
+    active: true
+    strategy: "oversample"
+
+output:
+  format: "png"
+  generate_manifest: true

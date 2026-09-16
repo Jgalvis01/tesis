@@ -1,0 +1,44 @@
+# Virtual Environments
+.venv/
+venv/
+ENV/
+env/
+**/venv/
+**/.venv/
+
+# Python Cache & Bytecode
+__pycache__/
+**/__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.pytest_cache/
+
+# Logs & Temporary Files
+logs/
+**/logs/
+*.log
+
+# Generated and Raw Datasets (Photos / Images)
+**/data/raw/*
+!**/data/raw/.gitkeep
+**/data/processed/*
+!**/data/processed/.gitkeep
+**/data/augmented/*
+!**/data/augmented/.gitkeep
+
+# All image formats anywhere in data/
+*.png
+*.jpg
+*.jpeg
+*.bmp
+*.tiff
+
+# OS and IDE configuration
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# Keep directory structure
+!.gitkeep

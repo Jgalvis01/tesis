@@ -31,12 +31,13 @@ augmentation:
     flip_horizontal: true
     flip_vertical: true
     translation_fraction: 0.1
-    zoom_range: [0.9, 1.1]
+    zoom_range: [0.8, 1.2]
     shear_range: 0.1
   photometric:
-    brightness_delta: 0.1
-    contrast_delta: 0.1
+    brightness_delta: 0.2
+    contrast_delta: 0.2
     saturation_delta: 0.1
+    blur_sigma_limit: [0.1, 1.0]
   class_balance:
     active: true
     strategy: "oversample"

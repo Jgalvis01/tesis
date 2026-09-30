@@ -30,6 +30,7 @@ class PhotometricAugmenter:
         brightness_delta = config.get('brightness_delta', 0.1)
         contrast_delta = config.get('contrast_delta', 0.1)
         saturation_delta = config.get('saturation_delta', 0.1)
+        blur_sigma_limit = config.get('blur_sigma_limit', [0.1, 1.0])
 
         return A.Compose([
             # ── Jitter de brillo y contraste ────────────────────────────
@@ -37,6 +38,12 @@ class PhotometricAugmenter:
                 brightness_limit=brightness_delta,
                 contrast_limit=contrast_delta,
                 p=0.5
+            ),
+            # ── Desenfoque Gaussiano (Gaussian Blur) ────────────────────
+            # Previene el sobreajuste a detalles granulares y ruido de la cámara
+            A.GaussianBlur(
+                sigma_limit=(blur_sigma_limit[0], blur_sigma_limit[1]),
+                p=0.3
             ),
             # ── Cambios de saturación ───────────────────────────────────
             # hue_shift_limit=0: no cambiamos el tono (hue), solo saturación.

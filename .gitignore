@@ -40,5 +40,35 @@ Thumbs.db
 .idea/
 .vscode/
 
+# Training Experiments & Model Artifacts
+**/experiments/*/
+!**/experiments/.gitkeep
+*.keras
+*.h5
+*.savedmodel
+**/tensorboard/
+
 # Keep directory structure
 !.gitkeep
+
+# Datasets locales (archivos pesados)
+datasets/
+**/datasets/
+*.zip
+
+# Variables de entorno
+.env
+**/.env
+
+# Archivos de modelo pesados
+*.tflite
+**/saved_model/
+**/deployment/
+
+# NVIDIA / CUDA cache
+.nv/
+.triton/
+
+*venv*/
+.agents/
+

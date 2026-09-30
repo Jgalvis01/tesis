@@ -1,0 +1,29 @@
+# ── Dependencias de entrenamiento CNN ─────────────────────────────────
+#
+# Para GPU NVIDIA (Linux o WSL2):
+#   pip install tensorflow[and-cuda]>=2.15.0
+#   Esto instala CUDA y cuDNN automáticamente via pip.
+#
+# Para CPU solamente (desarrollo/pruebas):
+#   pip install tensorflow-cpu>=2.15.0
+#
+# Para GPU AMD (DirectML, solo Windows nativo):
+#   pip install tensorflow-cpu==2.15.0 tensorflow-directml-plugin
+#
+# NOTA: TensorFlow con GPU en Windows nativo NO es soportado oficialmente
+# para CUDA. Usa WSL2 o Linux.
+#
+# Compatibilidad CUDA (referencia):
+#   TF 2.15 → CUDA 12.2, cuDNN 8.9
+#   TF 2.16 → CUDA 12.3, cuDNN 8.9
+#   TF 2.17 → CUDA 12.3, cuDNN 9.1
+# ─────────────────────────────────────────────────────────────────────
+
+tensorflow>=2.15.0
+numpy>=1.24.0
+pandas>=2.0.0
+scikit-learn>=1.2.0
+matplotlib>=3.7.0
+seaborn>=0.12.0
+PyYAML>=6.0
+tensorboard>=2.15.0

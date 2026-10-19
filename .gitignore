@@ -72,3 +72,18 @@ datasets/
 *venv*/
 .agents/
 
+# Published training artifacts
+!resultados/
+!resultados/**/
+!resultados/**/*.keras
+!resultados/**/*.csv
+!training/experiments/
+!training/experiments/**/
+!training/experiments/**/*.keras
+!training/experiments/**/*.csv
+!training/experiments/**/*.json
+!training/experiments/**/*.txt
+!training/experiments/**/*.png
+!training/experiments/**/*.md
+!training/experiments/**/tensorboard/
+!training/experiments/**/tensorboard/**/

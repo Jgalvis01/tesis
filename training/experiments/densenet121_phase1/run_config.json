@@ -1,0 +1,73 @@
+{
+    "run_id": "densenet121_phase1",
+    "timestamp": "2026-10-19T14:37:32.372345",
+    "config": {
+        "dataset": "ham10000",
+        "data_mode": "auto",
+        "data_dir": "../preprocessing/data/processed/ham10000",
+        "augmented_dir": "../preprocessing/data/augmented/ham10000/train",
+        "metadata_csv": "../preprocessing/data/raw/ham10000/HAM10000_metadata.csv",
+        "use_augmented": true,
+        "architecture": "densenet121",
+        "input_shape": [
+            224,
+            224,
+            3
+        ],
+        "phase1": {
+            "learning_rate": 0.001,
+            "patience": 8
+        },
+        "phase2": {
+            "enabled": true,
+            "learning_rate": 1e-05,
+            "patience": 10
+        },
+        "batch_size": 32,
+        "max_epochs": 200,
+        "class_weights": true,
+        "seed": 42,
+        "split": {
+            "train_size": 0.7,
+            "val_size": 0.15
+        },
+        "callbacks": {
+            "early_stopping": {
+                "monitor": "val_accuracy",
+                "mode": "max",
+                "patience": 15,
+                "min_delta": 0.001
+            },
+            "reduce_lr": {
+                "monitor": "val_accuracy",
+                "mode": "max",
+                "factor": 0.5,
+                "patience": 5,
+                "min_lr": 1e-07
+            },
+            "checkpoint": {
+                "monitor": "val_accuracy",
+                "mode": "max"
+            },
+            "csv_logger": true,
+            "tensorboard": true
+        },
+        "mixed_precision": "auto",
+        "experiments_dir": "experiments"
+    },
+    "label_map": {
+        "akiec": 0,
+        "bcc": 1,
+        "bkl": 2,
+        "df": 3,
+        "mel": 4,
+        "nv": 5,
+        "vasc": 6
+    },
+    "hardware": {
+        "gpu_names": [
+            "NVIDIA RTX A4000"
+        ],
+        "mixed_precision": true
+    }
+}

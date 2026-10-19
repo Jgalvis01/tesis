@@ -62,7 +62,7 @@ callbacks:
   tensorboard: true
 
 # ── Hardware ───────────────────────────────────────────────
-mixed_precision: "auto"  # auto | true | false
+mixed_precision: "true"  # auto | true | false
 # Nota: en el equipo con GPU NVIDIA, ajustar batch_size según la VRAM disponible.
 # Referencia:
 #   8 GB VRAM  → batch_size: 16

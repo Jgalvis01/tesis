@@ -1,0 +1,2 @@
+run_id,architecture,accuracy,recall_melanoma,f1_macro,precision_macro,recall_macro,f1_weighted,total_epochs,best_val_accuracy
+densenet121_phase1_phase2,densenet121,0.8502994011976048,0.5808383233532934,0.7562937382398304,0.7599858579419905,0.7572759575993918,0.8476983333712735,30,0.8369926810264587

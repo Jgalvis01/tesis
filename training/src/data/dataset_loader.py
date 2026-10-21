@@ -40,6 +40,7 @@ logger = logging.getLogger('training')
 
 # Clases conocidas del dataset HAM10000
 KNOWN_CLASSES = {'akiec', 'bcc', 'bkl', 'df', 'mel', 'nv', 'vasc'}
+CLASS_ORDER = ('akiec', 'bcc', 'bkl', 'df', 'mel', 'nv', 'vasc')
 
 
 class DatasetLoader:
@@ -79,6 +80,15 @@ class DatasetLoader:
             os.environ.get('METADATA_CSV', config.get('metadata_csv', ''))
         ).resolve()
         self.use_augmented = config.get('use_augmented', False)
+        split_conf = config.get('split', {})
+        self.split_csv = Path(split_conf.get('csv', '')).resolve() if split_conf.get('csv') else None
+        if self.split_csv is None:
+            raise ValueError("split.csv is required; generate it with scripts/make_splits.py")
+        clinical = config.get('clinical_features', config.get('data', {}).get('clinical_features', {}))
+        self.clinical_enabled = bool(clinical.get('enabled', False))
+        self.clinical_csv = Path(clinical.get('csv', '')).resolve() if clinical.get('csv') else None
+        self.clinical_scaler = Path(clinical.get('scaler', '')).resolve() if clinical.get('scaler') else None
+        self._clinical = None
 
         # Modo de carga
         self.data_mode = config.get('data_mode', 'auto')
@@ -109,7 +119,7 @@ class DatasetLoader:
                 f"También puedes usar la variable de entorno DATA_DIR."
             )
 
-        batch_size = self.config.get('batch_size', 16)
+        batch_size = self.config.get('batch_size', self.config.get('training', {}).get('batch_size', 16))
 
         # Resolver modo de carga
         mode = self._resolve_data_mode()
@@ -124,7 +134,18 @@ class DatasetLoader:
         self._train_labels = train_df['label_idx'].values
 
         # Construir tf.data.Dataset
-        train_ds = self._build_dataset(train_df, batch_size, shuffle=True, augment=True)
+        weight_mode = self.config.get('class_weights', {})
+        if isinstance(weight_mode, bool):
+            weight_mode = 'balanced_original' if weight_mode else 'none'
+        else:
+            weight_mode = weight_mode.get('mode', 'balanced_original')
+        from .class_weights import weights_vector
+        weight_vec = weights_vector(
+            train_df['label_idx'].values, len(self.label_map), weight_mode
+        )
+        train_ds = self._build_dataset(
+            train_df, batch_size, shuffle=True, augment=True, sample_weights=weight_vec
+        )
         val_ds = self._build_dataset(val_df, batch_size, shuffle=False, augment=False)
         test_ds = self._build_dataset(test_df, batch_size, shuffle=False, augment=False)
 
@@ -192,11 +213,8 @@ class DatasetLoader:
             ├── ...
             └── vasc/   *.png
 
-        Usa train_test_split de sklearn (mismo enfoque que notebooks Colab v2).
+        Usa exclusivamente el split CSV persistido.
         """
-        from sklearn.model_selection import train_test_split
-
-        seed = self.config.get('seed', 42)
         records = []
 
         for cls_dir in sorted(self.data_dir.iterdir()):
@@ -231,39 +249,35 @@ class DatasetLoader:
             )
 
         df = pd.DataFrame(records)
+        df['image_id'] = df['id']
         logger.info(f"Imágenes encontradas: {len(df)}")
         logger.info(f"Distribución por clase:\n{df['label'].value_counts().to_string()}")
 
         # Construir label_map estable
-        unique = sorted(df['label'].unique())
-        self.label_map = {lbl: i for i, lbl in enumerate(unique)}
+        unknown = set(df['label']) - set(CLASS_ORDER)
+        if unknown:
+            raise ValueError(f"Unknown labels found: {sorted(unknown)}")
+        self.label_map = {lbl: i for i, lbl in enumerate(CLASS_ORDER) if lbl in set(df['label'])}
         self.mel_class_index = self.label_map.get('mel')
         df['label_idx'] = df['label'].map(self.label_map)
 
-        # Split estratificado
-        test_size = 1.0 - self.train_size - self.val_size
-        train_val, test_df = train_test_split(
-            df, test_size=test_size, stratify=df['label'], random_state=seed
-        )
-        val_ratio = self.val_size / (self.train_size + self.val_size)
-        train_df, val_df = train_test_split(
-            train_val, test_size=val_ratio, stratify=train_val['label'], random_state=seed
-        )
+        # The persisted CSV is the reproducibility contract for both loader modes.
+        if self.split_csv:
+            from .splits import load_split, validate_split
+            split = load_split(self.split_csv)
+            validate_split(split, grouped=self.config.get('split', {}).get('protocol') == 'grouped')
+            split_map = split.set_index('image_id')['split']
+            df['split'] = df['id'].map(split_map)
+            if df['split'].isna().any():
+                missing = int(df['split'].isna().sum())
+                raise ValueError(f"{missing} images are absent from {self.split_csv}")
+            self._prepare_clinical_features(df)
+            return tuple(
+                df[df['split'] == name].drop(columns='split').reset_index(drop=True)
+                for name in ('train', 'val', 'test')
+            )
 
-        logger.info(f"Split → train:{len(train_df)} | val:{len(val_df)} | test:{len(test_df)}")
-
-        # Incorporar imágenes aumentadas al train
-        if self.use_augmented and self.augmented_dir.is_dir():
-            aug_recs = self._scan_augmented_class_folders(train_df)
-            if aug_recs:
-                train_df = pd.concat(
-                    [train_df, pd.DataFrame(aug_recs)], ignore_index=True
-                )
-                logger.info(
-                    f"Aumentadas offline: {len(aug_recs)} → train total: {len(train_df)}"
-                )
-
-        return train_df, val_df, test_df
+        raise ValueError(f"No images from {self.data_dir} matched split CSV {self.split_csv}")
 
     def _load_preprocessing(self) -> Tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
         """
@@ -286,7 +300,6 @@ class DatasetLoader:
         from src.curation.adapters.ham10000_adapter import HAM10000Adapter
         from src.curation.metadata_linker import MetadataLinker
         from src.curation.deduplication import Deduplicator
-        from src.curation.split_generator import SplitGenerator
         from src.ingestion.batch_loader import BatchLoader
 
         # Escanear imágenes procesadas
@@ -308,26 +321,46 @@ class DatasetLoader:
         linked = Deduplicator.remove_duplicates(linked)
 
         # Construir label_map
-        unique_labels = sorted(linked['label'].unique())
-        self.label_map = {label: idx for idx, label in enumerate(unique_labels)}
+        unknown = set(linked['label']) - set(CLASS_ORDER)
+        if unknown:
+            raise ValueError(f"Unknown labels found: {sorted(unknown)}")
+        self.label_map = {
+            label: idx for idx, label in enumerate(CLASS_ORDER)
+            if label in set(linked['label'])
+        }
         self.mel_class_index = self.label_map.get('mel', None)
         linked['label_idx'] = linked['label'].map(self.label_map)
 
-        # Particionar
-        train_df, val_df, test_df = SplitGenerator.split(
-            linked,
-            train_size=self.train_size,
-            val_size=self.val_size
+        from .splits import load_split, validate_split
+        split = load_split(self.split_csv)
+        validate_split(split, grouped=self.config.get('split', {}).get('protocol') == 'grouped')
+        merged = linked.merge(split[['image_id', 'split']], on='image_id', how='inner')
+        if merged.empty:
+            raise ValueError(f"No processed images matched split CSV {self.split_csv}")
+        self._prepare_clinical_features(merged)
+        return tuple(
+            merged[merged['split'] == name].drop(columns='split').reset_index(drop=True)
+            for name in ('train', 'val', 'test')
         )
 
-        # Incorporar imágenes aumentadas al train
-        if self.use_augmented and self.augmented_dir.is_dir():
-            aug_refs = self._scan_augmented_preprocessing(train_df)
-            if aug_refs:
-                aug_df = pd.DataFrame(aug_refs)
-                train_df = pd.concat([train_df, aug_df], ignore_index=True)
-
-        return train_df, val_df, test_df
+    def _prepare_clinical_features(self, merged):
+        if not self.clinical_enabled:
+            return
+        if not self.clinical_csv or not self.clinical_csv.exists():
+            raise FileNotFoundError(f"ABCD feature CSV not found: {self.clinical_csv}")
+        if not self.clinical_scaler or not self.clinical_scaler.exists():
+            raise FileNotFoundError(f"ABCD scaler not found: {self.clinical_scaler}")
+        from .abcd_scaler import ABCD_COLUMNS, load_scaler
+        features = pd.read_csv(self.clinical_csv)
+        if features['image_id'].duplicated().any():
+            raise ValueError("ABCD feature CSV contains duplicate image_id values.")
+        features = features.set_index('image_id')
+        missing = set(merged['image_id']) - set(features.index)
+        if missing:
+            raise ValueError(f"ABCD features missing {len(missing)} images.")
+        scaler = load_scaler(self.clinical_scaler)
+        values = scaler.transform(features.loc[merged['image_id'], ABCD_COLUMNS])
+        self._clinical = dict(zip(merged['image_id'], values.astype(np.float32)))
 
     # ── Escaneo de augmentadas ─────────────────────────────────────────
 
@@ -414,7 +447,8 @@ class DatasetLoader:
     # ── Construcción de tf.data.Dataset ─────────────────────────────────
 
     def _build_dataset(
-        self, df: pd.DataFrame, batch_size: int, shuffle: bool, augment: bool = False
+        self, df: pd.DataFrame, batch_size: int, shuffle: bool, augment: bool = False,
+        sample_weights: np.ndarray | None = None
     ) -> tf.data.Dataset:
         """
         Construye un tf.data.Dataset a partir de un DataFrame.
@@ -425,19 +459,56 @@ class DatasetLoader:
         """
         paths = df['path'].values
         labels = df['label_idx'].values.astype(np.int32)
+        clinical = (
+            np.asarray([self._clinical[row_id] for row_id in df['image_id']], dtype=np.float32)
+            if self.clinical_enabled else None
+        )
+        weights = sample_weights[labels] if sample_weights is not None else None
+        if clinical is not None:
+            tensors = ((paths, clinical), labels, weights) if weights is not None else ((paths, clinical), labels)
+        else:
+            tensors = (paths, labels, weights) if weights is not None else (paths, labels)
+        ds = tf.data.Dataset.from_tensor_slices(tensors)
 
-        ds = tf.data.Dataset.from_tensor_slices((paths, labels))
-
+        if clinical is None and weights is None:
+            ds = ds.map(self._parse_image, num_parallel_calls=tf.data.AUTOTUNE)
+        elif clinical is not None and weights is None:
+            ds = ds.map(self._parse_clinical_image, num_parallel_calls=tf.data.AUTOTUNE)
+        else:
+            ds = ds.map(
+                self._parse_clinical_weighted_image if clinical is not None
+                else self._parse_weighted_image,
+                num_parallel_calls=tf.data.AUTOTUNE
+            )
+        if self.config.get('cache_in_memory', True):
+            ds = ds.cache()
         if shuffle:
-            ds = ds.shuffle(buffer_size=len(paths), seed=self.config.get('seed', 42))
-
-        ds = ds.map(self._parse_image, num_parallel_calls=tf.data.AUTOTUNE)
+            ds = ds.shuffle(
+                buffer_size=len(paths), seed=self.config.get('seed', 42),
+                reshuffle_each_iteration=True
+            )
 
         # Augmentación online: solo para el set de entrenamiento.
         # Genera variaciones aleatorias en cada época, complementando
         # la augmentación offline (imágenes _aug_NNN en disco).
         if augment:
-            ds = ds.map(self._augment_online, num_parallel_calls=tf.data.AUTOTUNE)
+            ds = ds.map(
+                self._augment_clinical_online if clinical is not None
+                else self._augment_online,
+                num_parallel_calls=tf.data.AUTOTUNE
+            )
+        if clinical is not None:
+            ds = ds.map(
+                self._preprocess_clinical_weighted if weights is not None
+                else self._preprocess_clinical,
+                num_parallel_calls=tf.data.AUTOTUNE
+            )
+        else:
+            ds = ds.map(
+                self._preprocess_weighted if weights is not None
+                else self._preprocess,
+                num_parallel_calls=tf.data.AUTOTUNE
+            )
 
         ds = ds.batch(batch_size)
         ds = ds.prefetch(tf.data.AUTOTUNE)
@@ -461,17 +532,63 @@ class DatasetLoader:
         # Cast a float32 para preprocess_input
         image = tf.cast(image, tf.float32)
 
-        # Aplicar normalización específica del backbone
-        image = self.preprocess_fn(image)
-
         return image, label
 
-    def _augment_online(self, image: tf.Tensor, label: tf.Tensor):
+    def _parse_weighted_image(self, path, label, weight):
+        image, label = self._parse_image(path, label)
+        return image, label, weight
+
+    def _parse_clinical_image(self, inputs, label):
+        path, clinical = inputs
+        image, label = self._parse_image(path, label)
+        return (image, clinical), label
+
+    def _parse_clinical_weighted_image(self, inputs, label, weight):
+        parsed, label = self._parse_clinical_image(inputs, label)
+        return parsed, label, weight
+
+    def _preprocess(self, image, label):
+        return self.preprocess_fn(image), label
+
+    def _preprocess_weighted(self, image, label, weight):
+        return self.preprocess_fn(image), label, weight
+
+    def _preprocess_clinical(self, inputs, label):
+        image, clinical = inputs
+        return (self.preprocess_fn(image), clinical), label
+
+    def _preprocess_clinical_weighted(self, inputs, label, weight):
+        parsed, label = self._preprocess_clinical(inputs, label)
+        return parsed, label, weight
+
+    def _augment_clinical_online(self, inputs, label, weight=None):
+        image, clinical = inputs
+        image = self._augment_image(image)
+        output = ((image, clinical), label)
+        return (*output, weight) if weight is not None else output
+
+    def _augment_image(self, image):
+        image = tf.cast(image, tf.float32)
+        image = tf.image.random_flip_left_right(image)
+        image = tf.image.random_flip_up_down(image)
+        image = tf.image.random_brightness(image, max_delta=0.15 * 255.0)
+        image = tf.image.random_contrast(image, lower=0.85, upper=1.15)
+        k = tf.random.uniform(shape=[], minval=0, maxval=4, dtype=tf.int32)
+        image = tf.image.rot90(image, k=k)
+        h, w = self.input_shape[:2]
+        fraction = tf.random.uniform([], minval=0.90, maxval=1.0)
+        crop_h = tf.maximum(1, tf.cast(tf.cast(h, tf.float32) * fraction, tf.int32))
+        crop_w = tf.maximum(1, tf.cast(tf.cast(w, tf.float32) * fraction, tf.int32))
+        image = tf.image.random_crop(image, [crop_h, crop_w, self.input_shape[2]])
+        image = tf.image.resize(image, [h, w])
+        return image
+
+    def _augment_online(self, image: tf.Tensor, label: tf.Tensor, weight=None):
         """
         Augmentación on-the-fly para el set de entrenamiento.
 
-        Se aplica DESPUÉS del preprocess_input del backbone para operar
-        sobre el espacio normalizado. Usa exclusivamente tf.image nativo
+        Se aplica antes del preprocess_input del backbone sobre [0,255].
+        Usa exclusivamente tf.image nativo
         para compatibilidad con el pipeline tf.data sin dependencias
         adicionales (no requiere Albumentations en GPU).
 
@@ -486,26 +603,6 @@ class DatasetLoader:
         NOTA: Los parámetros son conservadores para no distorsionar
         semántica clínica (no se cambia hue ni se aplican shears grandes).
         """
-        # ── Flips ──────────────────────────────────────────────────────
-        image = tf.image.random_flip_left_right(image)
-        image = tf.image.random_flip_up_down(image)
+        image = self._augment_image(image)
 
-        # ── Rotación 90° aleatoria ────────────────────────────────────
-        k = tf.random.uniform(shape=[], minval=0, maxval=4, dtype=tf.int32)
-        image = tf.image.rot90(image, k=k)
-
-        # ── Jitter fotométrico ─────────────────────────────────────────
-        image = tf.image.random_brightness(image, max_delta=0.15)
-        image = tf.image.random_contrast(image, lower=0.85, upper=1.15)
-
-        # ── Zoom aleatorio (recorte + resize) ──────────────────────────
-        # Simula zoom del dermatoscopio: recorta un área entre 80% y 100%
-        # del tamaño original y la redimensiona al tamaño de entrada.
-        h, w = self.input_shape[0], self.input_shape[1]
-        crop_fraction = tf.random.uniform(shape=[], minval=0.80, maxval=1.0)
-        crop_h = tf.cast(tf.cast(h, tf.float32) * crop_fraction, tf.int32)
-        crop_w = tf.cast(tf.cast(w, tf.float32) * crop_fraction, tf.int32)
-        image = tf.image.random_crop(image, size=[crop_h, crop_w, self.input_shape[2]])
-        image = tf.image.resize(image, [h, w])
-
-        return image, label
+        return (image, label, weight) if weight is not None else (image, label)

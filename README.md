@@ -19,6 +19,7 @@ Clasificación automatizada de 7 tipos de lesiones cutáneas (incluyendo melanom
 | [docs/01_preprocessing.md](docs/01_preprocessing.md) | Pipeline de preprocesamiento paso a paso |
 | [docs/02_augmentation.md](docs/02_augmentation.md) | Estrategia de augmentación dual (offline + online) |
 | [docs/03_model_architecture_and_training.md](docs/03_model_architecture_and_training.md) | Arquitectura de modelos y flujo de transfer learning |
+| [training/GUIA_FLUJO_ENTRENAMIENTO.md](training/GUIA_FLUJO_ENTRENAMIENTO.md) | Guía paso a paso para ejecutar el entrenamiento E1–E7 |
 
 ## Quick Start (entrenamiento con GPU NVIDIA)
 

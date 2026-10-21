@@ -34,21 +34,20 @@ Las transformaciones fotométricas simulan las diferencias de hardware entre los
 ## 4. Estrategia de Balance de Clases
 La aumentación fotométrica y geométrica se combina con una estrategia de `oversample` (sobremuestreo) descrita en la configuración `pipeline_config.yaml`. Esto significa que el generador de datos aplica estas transformaciones aleatorias más veces a las imágenes de las clases minoritarias (ej. Dermatofibroma `df`), logrando así un equilibrio estadístico en la distribución que "ve" el modelo durante el entrenamiento.
 
-## 5. Augmentación Online (v2, 2026-09-24) — Complemento durante Entrenamiento
+## 5. Augmentación Online (v3, 2026-10-21) — Estrategia oficial durante Entrenamiento
 
-### 5.1 Estrategia Dual: Offline + Online
-El proyecto usa una **estrategia dual de augmentación** para maximizar la regularización:
+### 5.1 Imágenes originales + online
+El entrenamiento usa únicamente las imágenes originales de `data/processed/`:
 
 | Tipo | Dónde ocurre | Herramienta | Cuándo |
 |---|---|---|---|
-| **Offline** (v1) | PC local (preprocessing) | Albumentations | Una vez, antes del entrenamiento |
-| **Online** (v2) | Colab (durante entrenamiento) | `tf.image` nativo | En cada época, en tiempo real |
+| **Online** | GPU (durante entrenamiento) | `tf.image`/capas Keras | En cada época, en tiempo real |
 
 El flujo es:
-1. **PC local:** `preprocessing/` genera 3 variantes aumentadas por imagen y las guarda en disco → se comprime y sube a Colab
-2. **Colab (GPU):** En cada época, el pipeline `tf.data` aplica transformaciones aleatorias adicionales *on-the-fly* sobre cada imagen (original y aumentada offline)
+1. `DatasetLoader` carga y cachea las imágenes originales.
+2. El pipeline aplica flips, rotación, zoom, brillo y contraste online únicamente en train.
 
-Esto significa que el modelo **nunca ve exactamente la misma imagen dos veces**: la combinación de aumentos offline × online produce variabilidad prácticamente infinita.
+Las particiones de validación y test no reciben aumento. `data/augmented/` no se consume para evitar fugas y sobremuestreo doble.
 
 ### 5.2 Transformaciones Online
 Se implementan en `dataset_loader._augment_online()` usando exclusivamente `tf.image` (sin Albumentations) para compatibilidad con el pipeline `tf.data` en GPU de Colab:

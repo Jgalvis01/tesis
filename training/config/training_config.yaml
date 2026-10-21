@@ -14,49 +14,79 @@ data_mode: "auto"
 data_dir: "../preprocessing/data/processed/ham10000"
 augmented_dir: "../preprocessing/data/augmented/ham10000/train"
 metadata_csv: "../preprocessing/data/raw/ham10000/HAM10000_metadata.csv"
-use_augmented: true
+use_augmented: false
+cache_in_memory: true
 
 # ── Modelo ──────────────────────────────────────────────────
-architecture: "densenet121"  # resnet50 | densenet121 | mobilenetv3
+architecture: "densenet121"  # cnn_bilstm | densenet121_bilstm | densenet121 | resnet50 | mobilenetv3
 input_shape: [224, 224, 3]
+clinical_features:
+  enabled: false
+  n_clinical: 0
+  csv: "features/abcd_features.csv"
+  scaler: "features/abcd_scaler_seed42.joblib"
+loss: sparse_categorical_crossentropy
+focal_gamma: 2.0
 
 # ── Transfer Learning ──────────────────────────────────────
 phase1:
   learning_rate: 1.0e-3
-  patience: 8
+  patience: 5
+  epochs: 15
+  rlr_patience: 6
+  rlr_factor: 0.5
+
+scratch:
+  learning_rate: 1.0e-3
+  epochs: 100
+  patience: 20
 
 phase2:
   enabled: true
-  learning_rate: 1.0e-5
-  patience: 10
+  learning_rate: 1.0e-4
+  patience: 12
+  epochs: 60
+  rlr_patience: 4
+  rlr_factor: 0.3
 
 # ── Entrenamiento ──────────────────────────────────────────
 batch_size: 32   # Aumentado de 16→32: mayor estabilidad de BatchNorm y gradientes con class_weights altos
-max_epochs: 200  # Gobernado por EarlyStopping, no se alcanza en la práctica
-class_weights: true
+max_epochs: 100
+class_weights:
+  mode: balanced_original
 seed: 42
 
 # ── Split ──────────────────────────────────────────────────
 split:
+  protocol: grouped
+  csv: "splits/ham10000_grouped_seed42.csv"
+  seed: 42
   train_size: 0.7
   val_size: 0.15
   # test_size se calcula como 1 - train_size - val_size = 0.15
 
+augmentation_online:
+  flip: horizontal_and_vertical
+  rotation_deg: 20
+  zoom: 0.1
+  brightness: 0.15
+  contrast: 0.15
+
 # ── Callbacks ──────────────────────────────────────────────
 callbacks:
   early_stopping:
-    monitor: "val_accuracy"  # Cambiado de val_loss → val_accuracy: val_loss oscila con class_weights
+    monitor: "val_macro_f1"
     mode: "max"              # y detiene el entrenamiento prematuramente antes de converger
-    patience: 15             # Aumentado de 10→15: da más margen antes de parar
-    min_delta: 0.001         # Solo considera mejora si val_accuracy sube al menos 0.1%
+    patience: 20
+    min_delta: 0.001
   reduce_lr:
-    monitor: "val_accuracy"  # Coherente con el monitor de early_stopping
+    monitor: "val_macro_f1"
     mode: "max"
-    factor: 0.5
-    patience: 5              # Aumentado de 4→5 para dar más margen antes de reducir LR
+    factor: 0.3
+    patience: 6
     min_lr: 1.0e-7
   checkpoint:
-    monitor: "val_accuracy"  # Guarda el modelo con mejor accuracy global, no menor loss
+    monitor: "val_macro_f1"
     mode: "max"              # Cambiado de min → max
   csv_logger: true
   tensorboard: true

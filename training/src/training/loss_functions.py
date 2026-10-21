@@ -9,6 +9,24 @@ decide probar más adelante.
 import tensorflow as tf
 
 
+class SparseFocalLoss(tf.keras.losses.Loss):
+    def __init__(self, gamma=2.0, name="sparse_focal"):
+        super().__init__(name=name, reduction="sum_over_batch_size")
+        self.gamma = float(gamma)
+
+    def call(self, y_true, y_pred):
+        y_true = tf.cast(tf.reshape(y_true, [-1]), tf.int32)
+        y_pred = tf.clip_by_value(
+            y_pred, tf.keras.backend.epsilon(), 1.0 - tf.keras.backend.epsilon()
+        )
+        p_true = tf.gather(y_pred, y_true, batch_dims=1)
+        ce = -tf.math.log(p_true)
+        return tf.pow(1.0 - p_true, self.gamma) * ce
+
+    def get_config(self):
+        return {"gamma": self.gamma, **super().get_config()}
+
+
 def get_loss(config: dict = None) -> tf.keras.losses.Loss:
     """
     Retorna la función de pérdida configurada.
@@ -21,13 +39,18 @@ def get_loss(config: dict = None) -> tf.keras.losses.Loss:
         Instancia de tf.keras.losses.Loss.
     """
     loss_type = 'sparse_categorical_crossentropy'
+    gamma = 2.0
     if config:
-        loss_type = config.get('loss_type', loss_type)
+        loss_type = config.get('loss_type', config.get('loss', loss_type))
+        gamma = config.get('focal_gamma', gamma)
+        training = config.get('training', {})
+        loss_type = training.get('loss', loss_type)
+        gamma = training.get('focal_gamma', gamma)
 
     if loss_type == 'sparse_categorical_crossentropy':
         return tf.keras.losses.SparseCategoricalCrossentropy()
-    elif loss_type == 'focal':
-        return _focal_loss()
+    elif loss_type in ('focal', 'sparse_focal'):
+        return SparseFocalLoss(gamma=gamma)
     else:
         raise ValueError(f"Tipo de loss no soportado: {loss_type}")
 

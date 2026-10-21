@@ -1,19 +1,13 @@
 """
 Cálculo de pesos por clase para compensar desbalance.
 
-Wrapper sobre sklearn.utils.class_weight.compute_class_weight.
-
-Se aplica sobre y_train (las etiquetas del set de entrenamiento
-ya incluyendo imágenes aumentadas si use_augmented=true), de modo
-que los pesos reflejan la distribución real con la que el modelo
-va a entrenar.
+Weights are computed from the original training rows, before any
+augmentation. They are passed as per-example sample weights.
 """
 
 import numpy as np
-from sklearn.utils.class_weight import compute_class_weight
-
-
-def compute_weights(y_train: np.ndarray) -> dict:
+def compute_weights(y_train: np.ndarray, mode: str = "balanced_original",
+                    n_classes: int | None = None) -> dict:
     """
     Calcula pesos por clase inversamente proporcionales a su frecuencia.
 
@@ -21,14 +15,24 @@ def compute_weights(y_train: np.ndarray) -> dict:
         y_train: Array de etiquetas numéricas del set de entrenamiento.
 
     Returns:
-        Diccionario {class_index: weight} listo para model.fit(class_weight=...).
+        Diccionario {class_index: weight}.
     """
-    classes = np.unique(y_train)
+    if mode == "none":
+        return {}
+    if n_classes is None:
+        n_classes = int(np.max(y_train)) + 1
+    counts = np.bincount(y_train.astype(int), minlength=n_classes).astype(float)
+    if np.any(counts == 0):
+        raise ValueError("Cannot calculate class weights for a class absent from train.")
+    classes = np.arange(n_classes)
+    balanced = len(y_train) / (n_classes * counts)
+    if mode == "sqrt_balanced":
+        balanced = np.sqrt(balanced)
+    elif mode != "balanced_original":
+        raise ValueError(f"Unknown class weight mode: {mode}")
+    return dict(zip(classes.astype(int), balanced))
 
-    weights = compute_class_weight(
-        class_weight='balanced',
-        classes=classes,
-        y=y_train
-    )
 
-    return dict(zip(classes.astype(int), weights))
+def weights_vector(y_train: np.ndarray, n_classes: int, mode: str = "balanced_original") -> np.ndarray:
+    weights = compute_weights(y_train, mode, n_classes=n_classes)
+    return np.asarray([weights.get(index, 1.0) for index in range(n_classes)], dtype=np.float32)

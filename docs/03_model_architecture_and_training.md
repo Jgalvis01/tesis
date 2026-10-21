@@ -36,22 +36,22 @@ Se utiliza `Adam` (Adaptive Moment Estimation) ya que calcula tasas de aprendiza
 Los *callbacks* son rutinas que se ejecutan al final de cada *Epoch* para tomar decisiones automatizadas:
 
 ### 4.1 Monitoreo de Métricas
-A partir de **v2 (2026-09-24)**, todos los callbacks principales (`EarlyStopping`, `ModelCheckpoint`, `ReduceLROnPlateau`) monitorean `val_accuracy` (modo `max`) en lugar de `val_loss` (modo `min`).
+A partir de **v3 (2026-10-21)**, los callbacks principales monitorean `val_macro_f1` (modo `max`) y también registran balanced accuracy y sensibilidad de MEL.
 
-**Razón del cambio:** Con `class_weights` altos y `batch_size` moderado (32), el `val_loss` oscila considerablemente entre épocas, lo que disparaba el `EarlyStopping` prematuramente (la red paraba ~época 17 cuando aún estaba aprendiendo, con accuracy de train en 85% pero validación en 68%). Monitorear `val_accuracy` proporciona una señal más estable y directamente alineada con el objetivo de clasificación.
+**Razón del cambio:** Accuracy puede quedar dominada por NV. Macro-F1 pondera las siete clases por igual y evita seleccionar checkpoints colapsados a la clase mayoritaria.
 
 ### 4.2 Early Stopping
-- `monitor: "val_accuracy"` (mode: `max`, patience: `15`, min_delta: `0.001`).
+- `monitor: "val_macro_f1"` (mode: `max`, patience: `20`, min_delta: `0.001`).
 - El entrenamiento para si la accuracy de validación no mejora en al menos 0.1% durante 15 épocas consecutivas. Patience aumentado de 10 → 15 para dar margen suficiente al entrenamiento en Colab.
 
 ### 4.3 Model Checkpoint
-- Guarda el modelo **únicamente si** la `val_accuracy` de la época actual supera el máximo histórico. Garantiza retener el mejor modelo absoluto en términos de clasificación general.
+- Guarda el modelo **únicamente si** la `val_macro_f1` de la época actual supera el máximo histórico.
 
 ### 4.4 ReduceLROnPlateau
-- Si la `val_accuracy` no mejora por 5 épocas, divide el learning rate a la mitad (`factor: 0.5`). Patience aumentado de 4 → 5 para coherencia con la mayor patience del EarlyStopping.
+- Si la `val_macro_f1` no mejora, reduce el learning rate según la configuración de la fase.
 
 ## 5. Augmentación Online (v2)
-Además de la augmentación **offline** (generada por `preprocessing/` y almacenada en disco), se añade augmentación **online** en el pipeline de `tf.data` para el set de entrenamiento:
+El pipeline usa augmentación **online** en el set de entrenamiento y no consume aumentos offline:
 
 | Transformación | Parámetro | Justificación |
 |---|---|---|
@@ -62,4 +62,7 @@ Además de la augmentación **offline** (generada por `preprocessing/` y almacen
 | Contraste | ±0.15 | Bordes de distinta prominencia |
 | Zoom (recorte+resize) | 80–100% | Simula distancia del dermatoscopio |
 
-Usa exclusivamente `tf.image` nativo para compatibilidad con el pipeline `tf.data` en Colab sin dependencias adicionales.
+Usa transformaciones compatibles con `tf.data`; validación y test son deterministas.
+
+## Historial de cambios
+- 2026-10-21: Añadidas CNN-BiLSTM, fine-tuning de todo el backbone salvo BatchNorm y selección por Macro-F1.

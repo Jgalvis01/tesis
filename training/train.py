@@ -28,6 +28,8 @@ import argparse
 import logging
 import sys
 import os
+import inspect
+import copy
 from pathlib import Path
 
 # Agregar este directorio al path para importar src/
@@ -78,12 +80,17 @@ def _load_config(config_path: str) -> dict:
 def _build_registry():
     """Construye y registra los builders de modelos."""
     from src.models.model_registry import ModelRegistry
-    from src.models import resnet50_builder, densenet121_builder, mobilenetv3_builder
+    from src.models import (
+        resnet50_builder, densenet121_builder, mobilenetv3_builder,
+        cnn_bilstm_builder, densenet121_bilstm_builder,
+    )
 
     registry = ModelRegistry()
     registry.register('resnet50', resnet50_builder)
     registry.register('densenet121', densenet121_builder)
     registry.register('mobilenetv3', mobilenetv3_builder)
+    registry.register('cnn_bilstm', cnn_bilstm_builder)
+    registry.register('densenet121_bilstm', densenet121_bilstm_builder)
 
     return registry
 
@@ -173,7 +180,9 @@ def run_training(args, config: dict, logger: logging.Logger):
     class_weight_dict = None
     if config.get('class_weights', True):
         y_train = loader.get_train_labels()
-        class_weight_dict = compute_weights(y_train)
+        weight_config = config.get('class_weights', {})
+        mode = weight_config.get('mode', 'balanced_original') if isinstance(weight_config, dict) else 'balanced_original'
+        class_weight_dict = compute_weights(y_train, mode)
         logger.info(f"Class weights: {class_weight_dict}")
 
     # ── 6. Modelo ──────────────────────────────────────────────────────
@@ -183,6 +192,7 @@ def run_training(args, config: dict, logger: logging.Logger):
     if args.resume:
         # Reanudar desde checkpoint
         from src.training.trainer import SparseClassRecall
+        from src.training.loss_functions import SparseFocalLoss
         resume_dir = Path(args.resume)
         model_path, resume_phase = _find_resume_model(resume_dir)
 
@@ -194,11 +204,14 @@ def run_training(args, config: dict, logger: logging.Logger):
             logger.info("Ambas fases ya completadas. Pasando a evaluación.")
             best_model = tf.keras.models.load_model(
                 model_path,
-                custom_objects={'SparseClassRecall': SparseClassRecall}
+                custom_objects={
+                    'SparseClassRecall': SparseClassRecall,
+                    'SparseFocalLoss': SparseFocalLoss,
+                }
             )
             # Saltar a evaluación
             _evaluate_and_finish(
-                best_model, test_ds, loader, mel_index,
+                best_model, val_ds, test_ds, loader, mel_index,
                 experiments_dir, resume_dir.name, logger
             )
             return
@@ -207,14 +220,21 @@ def run_training(args, config: dict, logger: logging.Logger):
         logger.info(f"Fase a ejecutar: {resume_phase}")
         model = tf.keras.models.load_model(
             model_path,
-            custom_objects={'SparseClassRecall': SparseClassRecall}
+            custom_objects={
+                'SparseClassRecall': SparseClassRecall,
+                'SparseFocalLoss': SparseFocalLoss,
+            }
         )
         base_model = builder.get_base_model(model)
         run_id = resume_dir.name
     else:
         # Construir modelo nuevo
         input_shape = tuple(config.get('input_shape', [224, 224, 3]))
-        model = builder.build(input_shape, n_classes)
+        n_clinical = int(config.get('clinical_features', {}).get('n_clinical', 0))
+        if config.get('clinical_features', {}).get('enabled', False):
+            n_clinical = 12
+        build_kwargs = {'n_clinical': n_clinical} if 'n_clinical' in inspect.signature(builder.build).parameters else {}
+        model = builder.build(input_shape, n_classes, **build_kwargs)
         base_model = builder.get_base_model(model)
         run_id = generate_run_id(architecture)
 
@@ -222,17 +242,36 @@ def run_training(args, config: dict, logger: logging.Logger):
     logger.info(f"Modelo: {total_params:,} parámetros totales")
 
     # ── 7. Guardar configuración de la corrida ─────────────────────────
-    save_run_config(
-        config, run_id, experiments_dir,
-        label_map=loader.label_map, hw_info=hw_info
-    )
+    split_csv = config.get('split', {}).get('csv')
+    metadata = {
+        'protocol': config.get('split', {}).get('protocol'),
+        'split_hash': None,
+        'total_params': int(model.count_params()),
+        'trainable_params': int(sum(w.numpy().size for w in model.trainable_weights)),
+    }
+    if split_csv:
+        from src.utils.hashing import compute_file_hash
+        metadata['split_hash'] = compute_file_hash(Path(split_csv))
+    save_run_config(config, run_id, experiments_dir,
+                    label_map=loader.label_map, hw_info=hw_info,
+                    metadata=metadata)
 
     # ── 8. Callbacks ───────────────────────────────────────────────────
     callbacks_conf = config.get('callbacks', {})
+    y_val = np.concatenate([
+        batch[1].numpy() for batch in val_ds
+    ])
 
     if resume_phase == 'phase2':
         # Solo fase 2
-        callbacks_p2 = build_callbacks(callbacks_conf, run_id + '_phase2', experiments_dir)
+        callbacks_p2_conf = copy.deepcopy(callbacks_conf)
+        callbacks_p2_conf['early_stopping']['patience'] = config.get('phase2', {}).get('patience', 12)
+        callbacks_p2_conf['reduce_lr']['patience'] = config.get('phase2', {}).get('rlr_patience', 4)
+        callbacks_p2_conf['reduce_lr']['factor'] = config.get('phase2', {}).get('rlr_factor', 0.3)
+        callbacks_p2 = build_callbacks(
+            callbacks_p2_conf, run_id + '_phase2', experiments_dir,
+            val_ds=val_ds, y_val=y_val, mel_idx=mel_index
+        )
         logger.info(f"Run ID (reanudado): {run_id}")
 
         trainer = Trainer(model, base_model, config, builder)
@@ -244,8 +283,20 @@ def run_training(args, config: dict, logger: logging.Logger):
         )
     else:
         # Entrenamiento completo (fase 1 + fase 2)
-        callbacks_p1 = build_callbacks(callbacks_conf, run_id + '_phase1', experiments_dir)
-        callbacks_p2 = build_callbacks(callbacks_conf, run_id + '_phase2', experiments_dir)
+        callbacks_p1_conf = copy.deepcopy(callbacks_conf)
+        callbacks_p1_conf['early_stopping']['patience'] = config.get('phase1', {}).get('patience', 5)
+        callbacks_p1 = build_callbacks(
+            callbacks_p1_conf, run_id + '_phase1', experiments_dir,
+            val_ds=val_ds, y_val=y_val, mel_idx=mel_index
+        )
+        callbacks_p2_conf = copy.deepcopy(callbacks_conf)
+        callbacks_p2_conf['early_stopping']['patience'] = config.get('phase2', {}).get('patience', 12)
+        callbacks_p2_conf['reduce_lr']['patience'] = config.get('phase2', {}).get('rlr_patience', 4)
+        callbacks_p2_conf['reduce_lr']['factor'] = config.get('phase2', {}).get('rlr_factor', 0.3)
+        callbacks_p2 = build_callbacks(
+            callbacks_p2_conf, run_id + '_phase2', experiments_dir,
+            val_ds=val_ds, y_val=y_val, mel_idx=mel_index
+        )
 
         logger.info(f"Run ID: {run_id}")
         logger.info(f"Resultados en: {experiments_dir}/{run_id}_phase*/")
@@ -271,34 +322,47 @@ def run_training(args, config: dict, logger: logging.Logger):
     if best_model_path.exists():
         logger.info(f"Cargando mejor modelo: {best_model_path}")
         from src.training.trainer import SparseClassRecall
+        from src.training.loss_functions import SparseFocalLoss
         best_model = tf.keras.models.load_model(
             best_model_path,
-            custom_objects={'SparseClassRecall': SparseClassRecall}
+            custom_objects={
+                'SparseClassRecall': SparseClassRecall,
+                'SparseFocalLoss': SparseFocalLoss,
+            }
         )
     else:
         logger.warning("No se encontró checkpoint. Evaluando modelo actual.")
         best_model = model
 
     _evaluate_and_finish(
-        best_model, test_ds, loader, mel_index,
+        best_model, val_ds, test_ds, loader, mel_index,
         experiments_dir, run_id, logger
     )
 
-
-def _evaluate_and_finish(model, test_ds, loader, mel_index,
+def _evaluate_and_finish(model, val_ds, test_ds, loader, mel_index,
                          experiments_dir, run_id, logger):
     """Evalúa el modelo y guarda resultados."""
+    import json
     from src.evaluation.metrics import evaluate_model
 
     eval_dir = Path(experiments_dir) / run_id
     eval_dir.mkdir(parents=True, exist_ok=True)
 
     summary = evaluate_model(
-        model, test_ds,
+        model, test_ds, val_ds=val_ds,
         label_map=loader.label_map,
         output_dir=eval_dir,
-        mel_class_index=mel_index
+        mel_class_index=mel_index,
+        mel_threshold_enabled=True
     )
+
+    run_config_path = eval_dir / 'run_config.json'
+    if run_config_path.exists() and summary.get('mel_threshold'):
+        with run_config_path.open('r', encoding='utf-8') as handle:
+            run_config = json.load(handle)
+        run_config['mel_threshold'] = summary['mel_threshold']
+        with run_config_path.open('w', encoding='utf-8') as handle:
+            json.dump(run_config, handle, indent=2)
 
     logger.info(f"Accuracy: {summary['accuracy']:.4f}")
     if 'recall_melanoma' in summary:
@@ -340,7 +404,7 @@ Ejemplos:
     )
     parser.add_argument(
         '--architecture', type=str, default=None,
-        help='Arquitectura: resnet50, densenet121, mobilenetv3 (default: del YAML)'
+        help='Arquitectura: cnn_bilstm, densenet121_bilstm, densenet121, resnet50, mobilenetv3'
     )
     parser.add_argument(
         '--config', type=str, default='config/training_config.yaml',
@@ -353,6 +417,10 @@ Ejemplos:
     parser.add_argument(
         '--epochs', type=int, default=None,
         help='Override del número máximo de épocas (default: del YAML)'
+    )
+    parser.add_argument(
+        '--protocol', choices=('grouped', 'random'), default=None,
+        help='Override del protocolo y CSV de split (grouped=B, random=A)'
     )
     parser.add_argument(
         '--no-augmented', action='store_true',
@@ -384,6 +452,11 @@ Ejemplos:
     # Cargar configuración
     try:
         config = _load_config(args.config)
+        if args.protocol:
+            split = config.setdefault('split', {})
+            split['protocol'] = args.protocol
+            seed = split.get('seed', config.get('seed', 42))
+            split['csv'] = f"splits/ham10000_{args.protocol}_seed{seed}.csv"
         logger.info("Configuración cargada correctamente.")
     except Exception as e:
         logger.error(f"Error cargando configuración: {e}")
@@ -404,12 +477,16 @@ Ejemplos:
 
         preprocess_fn = builder.get_preprocess_fn()
         loader = DatasetLoader(config, preprocess_fn)
-        _, _, test_ds = loader.build()
+        _, val_ds, test_ds = loader.build()
 
         from src.training.trainer import SparseClassRecall
+        from src.training.loss_functions import SparseFocalLoss
         model = tf.keras.models.load_model(
             args.evaluate_only,
-            custom_objects={'SparseClassRecall': SparseClassRecall}
+            custom_objects={
+                'SparseClassRecall': SparseClassRecall,
+                'SparseFocalLoss': SparseFocalLoss,
+            }
         )
         model_path = Path(args.evaluate_only)
         eval_dir = model_path.parent
@@ -418,7 +495,9 @@ Ejemplos:
             model, test_ds,
             label_map=loader.label_map,
             output_dir=eval_dir,
-            mel_class_index=loader.mel_class_index
+            mel_class_index=loader.mel_class_index,
+            val_ds=val_ds,
+            mel_threshold_enabled=False,
         )
         logger.info(f"Evaluación completada. Resultados en: {eval_dir}")
         return

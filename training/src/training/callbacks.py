@@ -12,6 +12,40 @@ from datetime import datetime
 from pathlib import Path
 
 import tensorflow as tf
+import numpy as np
+import time
+from sklearn.metrics import balanced_accuracy_score, f1_score, recall_score
+
+
+class ValMacroMetrics(tf.keras.callbacks.Callback):
+    """Compute selection metrics before the other callbacks inspect ``logs``."""
+
+    def __init__(self, val_ds, y_val, mel_idx=4):
+        super().__init__()
+        self.val_ds = val_ds
+        self.y_val = np.asarray(y_val)
+        self.mel_idx = mel_idx
+
+    def on_epoch_end(self, epoch, logs=None):
+        logs = logs if logs is not None else {}
+        predictions = self.model.predict(self.val_ds, verbose=0)
+        labels = np.argmax(predictions, axis=1)
+        logs["val_macro_f1"] = float(f1_score(
+            self.y_val, labels, average="macro", zero_division=0
+        ))
+        logs["val_bal_acc"] = float(balanced_accuracy_score(self.y_val, labels))
+        logs["val_mel_recall"] = float(recall_score(
+            self.y_val == self.mel_idx, labels == self.mel_idx, zero_division=0
+        ))
+
+
+class EpochTimer(tf.keras.callbacks.Callback):
+    def on_epoch_begin(self, epoch, logs=None):
+        self._started = time.perf_counter()
+
+    def on_epoch_end(self, epoch, logs=None):
+        if logs is not None:
+            logs["sec_per_epoch"] = time.perf_counter() - self._started
 
 
 def generate_run_id(architecture: str) -> str:
@@ -25,7 +59,8 @@ def generate_run_id(architecture: str) -> str:
     return f"{architecture}_{timestamp}"
 
 
-def build_callbacks(config: dict, run_id: str, experiments_dir: str = 'experiments') -> list:
+def build_callbacks(config: dict, run_id: str, experiments_dir: str = 'experiments',
+                    val_ds=None, y_val=None, mel_idx=4) -> list:
     """
     Construye la lista de callbacks según la configuración YAML.
 
@@ -41,6 +76,22 @@ def build_callbacks(config: dict, run_id: str, experiments_dir: str = 'experimen
     run_dir.mkdir(parents=True, exist_ok=True)
 
     callbacks = []
+    if val_ds is not None and y_val is not None:
+        callbacks.append(ValMacroMetrics(val_ds, y_val, mel_idx=mel_idx))
+    callbacks.append(EpochTimer())
+
+    # ── ModelCheckpoint ────────────────────────────────────────────────
+    ckpt_conf = config.get('checkpoint', {})
+    checkpoint_path = run_dir / 'best_model.keras'
+    callbacks.append(
+        tf.keras.callbacks.ModelCheckpoint(
+            filepath=str(checkpoint_path),
+            monitor=ckpt_conf.get('monitor', 'val_macro_f1'),
+            mode=ckpt_conf.get('mode', 'max'),
+            save_best_only=True,
+            verbose=1
+        )
+    )
 
     # ── EarlyStopping ──────────────────────────────────────────────────
     es_conf = config.get('early_stopping', {})
@@ -62,19 +113,6 @@ def build_callbacks(config: dict, run_id: str, experiments_dir: str = 'experimen
             factor=lr_conf.get('factor', 0.5),
             patience=lr_conf.get('patience', 4),
             min_lr=lr_conf.get('min_lr', 1e-7),
-            verbose=1
-        )
-    )
-
-    # ── ModelCheckpoint ────────────────────────────────────────────────
-    ckpt_conf = config.get('checkpoint', {})
-    checkpoint_path = run_dir / 'best_model.keras'
-    callbacks.append(
-        tf.keras.callbacks.ModelCheckpoint(
-            filepath=str(checkpoint_path),
-            monitor=ckpt_conf.get('monitor', 'val_loss'),
-            mode=ckpt_conf.get('mode', 'min'),
-            save_best_only=True,
             verbose=1
         )
     )
@@ -101,7 +139,8 @@ def build_callbacks(config: dict, run_id: str, experiments_dir: str = 'experimen
 
 
 def save_run_config(config: dict, run_id: str, experiments_dir: str = 'experiments',
-                    label_map: dict = None, hw_info: dict = None):
+                    label_map: dict = None, hw_info: dict = None,
+                    metadata: dict = None):
     """
     Guarda la configuración completa de la corrida para reproducibilidad.
 
@@ -131,6 +170,8 @@ def save_run_config(config: dict, run_id: str, experiments_dir: str = 'experimen
             'gpu_names': hw_info.get('gpu_names', []),
             'mixed_precision': hw_info.get('mixed_precision', False),
         }
+    if metadata:
+        run_metadata.update(metadata)
 
     config_path = run_dir / 'run_config.json'
     with open(config_path, 'w', encoding='utf-8') as f:

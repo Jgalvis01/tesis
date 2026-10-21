@@ -55,9 +55,9 @@ Equipo con GPU NVIDIA (training)
 
 ### Decisiones técnicas
 - **Normalización delegada al consumidor**: Las imágenes se guardan en disco como uint8 [0,255]. La normalización específica del backbone (`preprocess_input`) se aplica on-the-fly en `DatasetLoader` para soportar múltiples arquitecturas sin duplicar el dataset.
-- **Augmentación dual**: Offline (Albumentations, una vez) + Online (tf.image, cada época). El modelo nunca ve la misma imagen dos veces.
+- **Augmentación online**: Se entrenan las imágenes originales y se aplican transformaciones aleatorias en cada época. `data/augmented/` se conserva como artefacto histórico, pero no participa en los experimentos reproducibles.
 - **Transfer learning en 2 fases**: (1) Cabezal con backbone congelado → (2) Fine-tuning de los últimos bloques. BatchNorm en modo inferencia durante fine-tuning.
-- **Monitoreo por val_accuracy**: val_loss oscila con class_weights; val_accuracy es más estable.
+- **Monitoreo por val_macro_f1**: las métricas macro evitan que la clase NV domine la selección del checkpoint.
 
 ## Convenciones
 - Un módulo por responsabilidad (preprocessing, training)
@@ -67,4 +67,5 @@ Equipo con GPU NVIDIA (training)
 - Notebooks solo como referencia, no como código ejecutable oficial
 
 ## Historial de cambios
+- 2026-10-21: Documentados los splits persistidos por lesión/imagen, el pipeline original-only, la selección por Macro-F1 y las arquitecturas CNN-BiLSTM.
 - 2026-09-29: Creado. Documentación de la estructura post-migración a GPU NVIDIA local. Añadida sección de patrones de diseño y decisiones técnicas.

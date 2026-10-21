@@ -25,7 +25,7 @@ Migrado desde Google Colab a entrenamiento local con GPU NVIDIA.
 
 ### src/data/dataset_loader.py
 - Ubicación: `training/src/data/dataset_loader.py`
-- Función: Carga de datos con dos modos: `class_folders` (lee carpetas por clase) y `preprocessing` (usa módulos de preprocessing/). Auto-detección por defecto.
+- Función: Carga splits persistidos por imagen o por `lesion_id`, usa solo originales de `processed/`, cachea imágenes y aplica aumento online y pesos por muestra.
 - Dependencias: TensorFlow, pandas, sklearn (para class_folders), preprocessing/src/ (para modo preprocessing)
 
 ### src/models/
@@ -96,9 +96,11 @@ Consolida resultados de todas las corridas en `experiments/comparison.csv`.
 - Modelo guardado como `.keras` (Keras 3 format)
 - Experimentos en `experiments/<architecture>_<YYYYMMDD_HHMMSS>_phase{1,2}/`
 - Config de cada corrida guardada en `experiments/<run_id>/run_config.json`
-- Augmentación offline (Albumentations, en disco) + online (`tf.image`, en cada época)
+- Augmentación online en train (`tf.keras`/`tf.image`), sin consumir `data/augmented/`
 - Normalización de backbone on-the-fly, no en disco
 - Imágenes de entrada: PNG uint8 [0,255], 224×224×3
 
 ## Historial de cambios
+- 2026-10-21: Cierre de pipeline para entrenamiento: split CSV obligatorio en ambos modos, augmentación antes de normalización, ABCD/scaler, focal loss, threshold MEL, gate de sanidad, hash de split, timer por época y ROI opcional. Aún se requieren las dependencias Python y el dataset para ejecutar las pruebas de runtime.
+- 2026-10-21: Añadidos protocolos de split reproducibles (agrupado y aleatorio), pipeline original-only con pesos por muestra, métricas `val_macro_f1`, CNN-BiLSTM, fine-tuning completo salvo BatchNorm, evaluación con AUC/IC bootstrap/TTA y extracción ABCD/ROI.
 - 2026-09-29: Migración de Google Colab a entrenamiento local GPU NVIDIA. Añadidos: `train.py`, `evaluate.py`, `export.py`, `check_env.py`, `src/utils/{gpu.py, seeds.py}`, `__init__.py` en todos los paquetes. DatasetLoader soporta modo `class_folders` y `preprocessing`. Trainer soporta `--resume`. Config guarda por corrida. Mixed precision y multi-GPU configurables. Requirements documentados con compatibilidad CUDA.

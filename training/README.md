@@ -2,6 +2,16 @@
 
 Clasificación de lesiones cutáneas en 7 clases usando transfer learning con tres CNNs preentrenadas sobre ImageNet.
 
+## Guía completa
+
+Para ejecutar el flujo completo, desde la preparación del entorno y los splits hasta
+E1–E7, evaluación, TTA y exportación, consultar:
+
+- [GUIA_FLUJO_ENTRENAMIENTO.md](GUIA_FLUJO_ENTRENAMIENTO.md)
+
+La guía indica el orden obligatorio: ejecutar primero E1 con protocolo B y
+verificar el gate de sanidad antes de lanzar los experimentos restantes.
+
 ## Arquitecturas soportadas
 
 | Arquitectura | Backbone | Fine-tuning prefix | Head |
@@ -116,14 +126,13 @@ Override por variable de entorno: `DATA_DIR`, `AUGMENTED_DIR`, `METADATA_CSV`.
 
 ```
 Fase 1 — Cabezal (backbone congelado)
-  └─ Adam(lr=1e-3), EarlyStopping(patience=15, val_accuracy)
+  └─ Adam(lr=1e-3), EarlyStopping(patience=5, val_macro_f1)
   └─ Guarda best_model.keras en experiments/<run>_phase1/
 
 Fase 2 — Fine-tuning (bloques superiores descongelados)
-  └─ Adam(lr=1e-5), EarlyStopping(patience=15, val_accuracy)
+  └─ Adam(lr=1e-4), EarlyStopping(patience=12, val_macro_f1)
   └─ Guarda best_model.keras en experiments/<run>_phase2/
 
 Evaluación sobre test set
   └─ classification_report, confusion_matrix, métricas en JSON
 ```
-

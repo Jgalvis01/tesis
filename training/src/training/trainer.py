@@ -23,6 +23,7 @@ Cambios v2 (2026-09-24):
 import logging
 
 import tensorflow as tf
+from src.training.loss_functions import get_loss
 
 logger = logging.getLogger('training')
 
@@ -73,8 +74,24 @@ class Trainer:
             Diccionario con las historias de ambas fases:
             {'phase1': History, 'phase2': History}
         """
-        max_epochs = self.config.get('max_epochs', 200)
+        max_epochs = self.config.get('max_epochs', 100)
         metrics = self._build_metrics(mel_class_index)
+
+        if self.base_model is None:
+            scratch = self.config.get('scratch', {})
+            self.model.compile(
+                optimizer=tf.keras.optimizers.Adam(
+                    learning_rate=scratch.get('learning_rate', 1e-3), clipnorm=1.0
+                ),
+                loss=get_loss(self.config),
+                metrics=metrics,
+            )
+            history = self.model.fit(
+                train_ds, validation_data=val_ds,
+                epochs=scratch.get('epochs', max_epochs),
+                callbacks=callbacks_phase1, verbose=1,
+            )
+            return {'phase1': history, 'phase2': None}
 
         # ── Fase 1: Cabezal (backbone congelado) ──────────────────────
         logger.info("=" * 60)
@@ -85,8 +102,8 @@ class Trainer:
         phase1_lr = self.config.get('phase1', {}).get('learning_rate', 1e-3)
 
         self.model.compile(
-            optimizer=tf.keras.optimizers.Adam(learning_rate=phase1_lr),
-            loss=tf.keras.losses.SparseCategoricalCrossentropy(),
+            optimizer=tf.keras.optimizers.Adam(learning_rate=phase1_lr, clipnorm=1.0),
+            loss=get_loss(self.config),
             metrics=metrics
         )
 
@@ -106,9 +123,8 @@ class Trainer:
         history_phase1 = self.model.fit(
             train_ds,
             validation_data=val_ds,
-            epochs=max_epochs,
+            epochs=self.config.get('phase1', {}).get('epochs', max_epochs),
             callbacks=callbacks_phase1,
-            class_weight=class_weight_dict,
             verbose=1
         )
 
@@ -132,8 +148,8 @@ class Trainer:
         # NOTA: Las métricas se reconstruyen porque compile() las reinicia
         metrics_p2 = self._build_metrics(mel_class_index)
         self.model.compile(
-            optimizer=tf.keras.optimizers.Adam(learning_rate=phase2_lr),
-            loss=tf.keras.losses.SparseCategoricalCrossentropy(),
+            optimizer=tf.keras.optimizers.Adam(learning_rate=phase2_lr, clipnorm=1.0),
+            loss=get_loss(self.config),
             metrics=metrics_p2
         )
 
@@ -149,9 +165,8 @@ class Trainer:
         history_phase2 = self.model.fit(
             train_ds,
             validation_data=val_ds,
-            epochs=max_epochs,
+            epochs=phase2_conf.get('epochs', 60),
             callbacks=callbacks_phase2,
-            class_weight=class_weight_dict,
             verbose=1
         )
 
@@ -181,7 +196,7 @@ class Trainer:
         Returns:
             Diccionario {'phase1': None, 'phase2': History}
         """
-        max_epochs = self.config.get('max_epochs', 200)
+        max_epochs = self.config.get('max_epochs', 100)
 
         phase2_conf = self.config.get('phase2', {})
         if not phase2_conf.get('enabled', True):
@@ -219,7 +234,6 @@ class Trainer:
             validation_data=val_ds,
             epochs=max_epochs,
             callbacks=callbacks_phase2,
-            class_weight=class_weight_dict,
             verbose=1
         )
 
@@ -242,6 +256,10 @@ class Trainer:
         Estrategia: marcar todo el backbone como trainable=True, luego
         recongelar todo lo que NO comience con ninguno de los prefijos.
         """
+        if prefix in ("all_except_bn", "conv4_block"):
+            for layer in self.base_model.layers:
+                layer.trainable = not isinstance(layer, tf.keras.layers.BatchNormalization)
+            return
         self.base_model.trainable = True
 
         # Soportar prefijos múltiples separados por coma

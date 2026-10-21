@@ -76,7 +76,7 @@ def main():
     architecture = args.architecture
     if architecture is None:
         parent_name = model_path.parent.name
-        for arch in ['densenet121', 'resnet50', 'mobilenetv3']:
+        for arch in ['densenet121_bilstm', 'cnn_bilstm', 'densenet121', 'resnet50', 'mobilenetv3']:
             if arch in parent_name:
                 architecture = arch
                 break
@@ -109,10 +109,14 @@ def main():
     # Cargar modelo
     import tensorflow as tf
     from src.training.trainer import SparseClassRecall
+    from src.training.loss_functions import SparseFocalLoss
 
     model = tf.keras.models.load_model(
         model_path,
-        custom_objects={'SparseClassRecall': SparseClassRecall}
+        custom_objects={
+            'SparseClassRecall': SparseClassRecall,
+            'SparseFocalLoss': SparseFocalLoss,
+        }
     )
 
     # ── 1. Copiar .keras ───────────────────────────────────────────────
@@ -184,6 +188,8 @@ def main():
 
     # Mapeo arquitectura → preprocess_fn string
     preprocess_fn_map = {
+        'cnn_bilstm': 'tf.image.per_image_standardization',
+        'densenet121_bilstm': 'tf.keras.applications.densenet.preprocess_input',
         'densenet121': 'tf.keras.applications.densenet.preprocess_input',
         'resnet50': 'tf.keras.applications.resnet50.preprocess_input',
         'mobilenetv3': 'tf.keras.applications.mobilenet_v3.preprocess_input',
@@ -198,6 +204,20 @@ def main():
         'mel_class_index': label_map.get('mel', 4),
         'class_names': class_names,
     }
+    clinical = config.get('clinical_features', {})
+    if clinical.get('enabled') and clinical.get('scaler'):
+        scaler_path = Path(clinical['scaler'])
+        if scaler_path.exists():
+            shutil.copy2(scaler_path, deploy_dir / 'abcd_scaler.joblib')
+            model_config['abcd_scaler'] = 'abcd_scaler.joblib'
+        else:
+            logger.error(f"ABCD scaler configured but not found: {scaler_path}")
+            raise FileNotFoundError(scaler_path)
+    summary_path = model_path.parent.parent / 'summary.json'
+    if summary_path.exists():
+        summary = json.loads(summary_path.read_text(encoding='utf-8'))
+        if 'mel_threshold' in summary:
+            model_config['mel_threshold'] = summary['mel_threshold']
 
     config_path = deploy_dir / 'model_config.json'
     with open(config_path, 'w') as f:

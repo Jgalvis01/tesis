@@ -93,4 +93,5 @@ pytest>=7.0.0
 - Versiones mínimas en requirements, no pinned exacto (para flexibilidad con CUDA)
 
 ## Historial de cambios
+- 2026-10-21: La configuración usa split agrupado persistido, `use_augmented: false`, pesos `balanced_original` y monitorización `val_macro_f1`; se añadieron los protocolos de evaluación y TTA.
 - 2026-09-29: Creado. Documentación de dependencias, CUDA, variables de entorno y configuración para migración a GPU NVIDIA local.

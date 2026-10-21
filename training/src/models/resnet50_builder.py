@@ -41,7 +41,9 @@ def build(input_shape: tuple, n_classes: int) -> tf.keras.Model:
     x = tf.keras.layers.Dropout(0.3)(x)
     x = tf.keras.layers.Dense(256, activation='relu')(x)  # Aumentado de 128→256: 2048→256 (8×) en lugar de 2048→128 (16×)
     x = tf.keras.layers.Dropout(0.2)(x)
-    outputs = tf.keras.layers.Dense(n_classes, activation='softmax')(x)
+    outputs = tf.keras.layers.Dense(
+        n_classes, activation='softmax', dtype='float32'
+    )(x)
 
     model = tf.keras.Model(inputs=inputs, outputs=outputs)
     return model

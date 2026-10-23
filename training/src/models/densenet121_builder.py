@@ -37,7 +37,7 @@ def build(input_shape: tuple, n_classes: int) -> tf.keras.Model:
 
     inputs = tf.keras.Input(shape=input_shape)
     # Cabezal de clasificación
-    x = base_model(inputs, training=False)
+    x = base_model(inputs)
     x = tf.keras.layers.GlobalAveragePooling2D()(x)
     x = tf.keras.layers.Dropout(0.3)(x)
     x = tf.keras.layers.Dense(256, activation='relu')(x)  # Aumentado de 128→256: 1024→256 (4×) en lugar de 1024→128 (8×)
@@ -93,11 +93,14 @@ def get_unfreeze_prefix() -> str:
     return "conv4_block"
 
 
-def get_unfreeze_config(model: tf.keras.Model):
-    """Mark every backbone layer trainable except BatchNormalization."""
+def get_unfreeze_config(model: tf.keras.Model, bn_trainable: bool = False):
+    """Mark every backbone layer trainable, optionally including BatchNorm."""
     base = get_base_model(model)
     trainable, frozen = [], []
     for layer in base.layers:
-        layer.trainable = not isinstance(layer, tf.keras.layers.BatchNormalization)
+        layer.trainable = (
+            bn_trainable or
+            not isinstance(layer, tf.keras.layers.BatchNormalization)
+        )
         (trainable if layer.trainable else frozen).append(layer.name)
     return trainable, frozen

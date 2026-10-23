@@ -1,6 +1,7 @@
 # Módulo de Entrenamiento — Clasificación de Melanoma (HAM10000)
 
-Clasificación de lesiones cutáneas en 7 clases usando transfer learning con tres CNNs preentrenadas sobre ImageNet.
+Clasificación de lesiones cutáneas en 7 clases usando transfer learning con
+DenseNet121, ResNet50, MobileNetV3 y variantes CNN-BiLSTM sobre ImageNet.
 
 ## Guía completa
 
@@ -122,6 +123,21 @@ Principales opciones:
 
 Override por variable de entorno: `DATA_DIR`, `AUGMENTED_DIR`, `METADATA_CSV`.
 
+## Estado validado
+
+El entorno local fue validado el 22 de octubre de 2026 con Python 3.12.3,
+TensorFlow 2.21.0, Keras 3.15.1 y una NVIDIA RTX A4000. E1_B se ejecutó con
+10.015 imágenes y protocolo agrupado. La evaluación histórica reportó
+accuracy 0.5947, balanced accuracy 0.5742, Macro-F1 0.5149 y sensibilidad MEL
+0.8365, pero aplicó un postprocesado MEL cuya ruta no quedó definida; no es
+comparable con argmax puro. La adenda v1.3 ejecutó r1–r6 solo en validation y
+ninguna pasó el gate. Los resultados están en
+`experiments/densenet121_20261022_170402/`.
+
+El flujo oficial **no consume** `data/augmented/`. Esa carpeta se conserva como
+artefacto histórico; el entrenamiento usa imágenes originales y augmentación
+online en train.
+
 ## Flujo de entrenamiento
 
 ```
@@ -136,3 +152,7 @@ Fase 2 — Fine-tuning (bloques superiores descongelados)
 Evaluación sobre test set
   └─ classification_report, confusion_matrix, métricas en JSON
 ```
+
+## Historial de cambios
+
+- 2026-10-22: Añadido el estado reproducible del entorno y de E1_B, con métricas, hash de split y motivo del bloqueo de E2–E7. Retirada la descripción de tres arquitecturas: el registro actual también soporta CNN-BiLSTM y DenseNet121-BiLSTM. Documentado que `data/augmented/` ya no se consume.

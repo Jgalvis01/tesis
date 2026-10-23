@@ -7,10 +7,11 @@ Documentación de dependencias, versiones, variables de entorno y configuración
 
 ### Python
 - Versión requerida: 3.10+
-- Versión actual en desarrollo: 3.10.11
+- Versión validada en el laboratorio: 3.12.3
 
 ### TensorFlow
-- Versión mínima: 2.15.0
+- Versión mínima declarada: 2.15.0
+- Versión validada en el laboratorio: 2.21.0
 - Formato de modelo: `.keras` (Keras 3)
 - Ubicación: `training/requirements.txt`
 
@@ -18,9 +19,10 @@ Documentación de dependencias, versiones, variables de entorno y configuración
 
 | TensorFlow | CUDA | cuDNN | Notas |
 |------------|------|-------|-------|
-| 2.15.x | 12.2 | 8.9 | Última versión con Keras 2 por defecto |
-| 2.16.x | 12.3 | 8.9 | Primera versión con Keras 3 por defecto |
+| 2.15.x | 12.2 | 8.9 | Compatible con Python según la plataforma |
+| 2.16.x | 12.3 | 8.9 | Keras 3 por defecto |
 | 2.17.x | 12.3 | 9.1 | |
+| 2.21.0 | 12.5.1 vía pip | 9 | Versión validada con Python 3.12 y RTX A4000 |
 
 ### Instalación de TensorFlow con GPU
 
@@ -29,6 +31,9 @@ Documentación de dependencias, versiones, variables de entorno y configuración
 pip install tensorflow[and-cuda]>=2.15.0
 ```
 Esto instala CUDA y cuDNN automáticamente vía pip (no requiere instalación manual del sistema).
+En el equipo validado, las bibliotecas instaladas por pip se agregan al
+`LD_LIBRARY_PATH` desde `training/venv/bin/activate`; sin esa ruta TensorFlow
+puede importar correctamente, pero no registrar la GPU.
 
 #### Windows nativo
 TensorFlow con CUDA **no es soportado oficialmente** en Windows nativo desde TF 2.11+. Opciones:
@@ -93,5 +98,6 @@ pytest>=7.0.0
 - Versiones mínimas en requirements, no pinned exacto (para flexibilidad con CUDA)
 
 ## Historial de cambios
+- 2026-10-22: Validado el entorno real con Python 3.12.3, TensorFlow 2.21.0, Keras 3.15.1, CUDA 12.5.1/cuDNN 9 vía pip y RTX A4000. Se documentó la carga persistente de bibliotecas CUDA desde el entorno virtual. Se retiró del Quick Start la suposición de que `python` global y CUDA del sistema bastan para registrar la GPU.
 - 2026-10-21: La configuración usa split agrupado persistido, `use_augmented: false`, pesos `balanced_original` y monitorización `val_macro_f1`; se añadieron los protocolos de evaluación y TTA.
 - 2026-09-29: Creado. Documentación de dependencias, CUDA, variables de entorno y configuración para migración a GPU NVIDIA local.

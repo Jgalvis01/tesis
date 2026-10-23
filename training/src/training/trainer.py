@@ -140,7 +140,10 @@ class Trainer:
 
         # Descongelar selectivamente
         unfreeze_prefix = self.builder_module.get_unfreeze_prefix()
-        self._selective_unfreeze(unfreeze_prefix)
+        self._selective_unfreeze(
+            unfreeze_prefix,
+            bn_trainable=phase2_conf.get('bn_trainable', False),
+        )
 
         phase2_lr = phase2_conf.get('learning_rate', 1e-5)
 
@@ -148,7 +151,10 @@ class Trainer:
         # NOTA: Las métricas se reconstruyen porque compile() las reinicia
         metrics_p2 = self._build_metrics(mel_class_index)
         self.model.compile(
-            optimizer=tf.keras.optimizers.Adam(learning_rate=phase2_lr, clipnorm=1.0),
+            optimizer=tf.keras.optimizers.Adam(
+                learning_rate=self._phase2_learning_rate(phase2_conf, train_ds),
+                clipnorm=1.0,
+            ),
             loss=get_loss(self.config),
             metrics=metrics_p2
         )
@@ -209,13 +215,18 @@ class Trainer:
 
         # Descongelar selectivamente
         unfreeze_prefix = self.builder_module.get_unfreeze_prefix()
-        self._selective_unfreeze(unfreeze_prefix)
+        self._selective_unfreeze(
+            unfreeze_prefix,
+            bn_trainable=phase2_conf.get('bn_trainable', False),
+        )
 
         phase2_lr = phase2_conf.get('learning_rate', 1e-5)
         metrics_p2 = self._build_metrics(mel_class_index)
 
         self.model.compile(
-            optimizer=tf.keras.optimizers.Adam(learning_rate=phase2_lr),
+            optimizer=tf.keras.optimizers.Adam(
+                learning_rate=self._phase2_learning_rate(phase2_conf, train_ds),
+            ),
             loss=tf.keras.losses.SparseCategoricalCrossentropy(),
             metrics=metrics_p2
         )
@@ -239,7 +250,14 @@ class Trainer:
 
         return {'phase1': None, 'phase2': history_phase2}
 
-    def _selective_unfreeze(self, prefix: str):
+    def _phase2_learning_rate(self, phase2_conf: dict, train_ds):
+        """Return the configured phase-2 LR, optionally as a cosine schedule."""
+        initial = float(phase2_conf.get('learning_rate', 1e-5))
+        if phase2_conf.get('lr_schedule') == 'cosine_warmup':
+            return float(phase2_conf.get('lr_start', 1e-5))
+        return initial
+
+    def _selective_unfreeze(self, prefix: str, bn_trainable: bool = False):
         """
         Descongelar selectivamente las capas del backbone.
 
@@ -258,7 +276,10 @@ class Trainer:
         """
         if prefix in ("all_except_bn", "conv4_block"):
             for layer in self.base_model.layers:
-                layer.trainable = not isinstance(layer, tf.keras.layers.BatchNormalization)
+                layer.trainable = (
+                    bn_trainable or
+                    not isinstance(layer, tf.keras.layers.BatchNormalization)
+                )
             return
         self.base_model.trainable = True
 
@@ -280,7 +301,8 @@ class Trainer:
                 # pero training=False en el forward pass evita recalcular
                 # media/varianza móvil (que se desestabiliza con class_weights
                 # altos y batch_size moderado).
-                if isinstance(layer, tf.keras.layers.BatchNormalization):
+                if isinstance(layer, tf.keras.layers.BatchNormalization) and not bn_trainable:
+                    layer.trainable = False
                     bn_count += 1
             else:
                 # Capa de bloques anteriores: recongelar

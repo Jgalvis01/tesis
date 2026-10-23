@@ -44,6 +44,8 @@ scratch:
 phase2:
   enabled: true
   learning_rate: 1.0e-4
+  bn_trainable: false
+  lr_schedule: plateau
   patience: 12
   epochs: 60
   rlr_patience: 4

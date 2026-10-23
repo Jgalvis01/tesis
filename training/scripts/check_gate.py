@@ -33,6 +33,7 @@ def main():
     failures = [
         f"{key}={value!r} < {threshold}"
         for key, threshold in THRESHOLDS.items()
+        for value in [values[key]]
         if value is None or value < threshold
     ]
     if failures:

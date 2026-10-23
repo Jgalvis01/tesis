@@ -98,6 +98,8 @@ def evaluate_model(
     mel_threshold_enabled: bool = False,
     mel_threshold_min_recall: float = 0.80,
     mel_threshold_value: float = None,
+    loaded_model_path: str | Path = None,
+    prior_alpha: float = 0.0,
 ) -> dict:
     """
     Evalúa el modelo sobre el set de test y genera reportes.
@@ -117,6 +119,12 @@ def evaluate_model(
 
     # ── Predicciones ───────────────────────────────────────────────────
     y_true, probabilities = _collect_predictions(model, test_ds, tta)
+    np.save(output_dir / "test_probs.npy", probabilities)
+    np.save(output_dir / "test_labels.npy", y_true)
+    if val_ds is not None:
+        val_true, val_probabilities = _collect_predictions(model, val_ds, tta)
+        np.save(output_dir / "val_probs.npy", val_probabilities)
+        np.save(output_dir / "val_labels.npy", val_true)
     y_pred = np.argmax(probabilities, axis=1)
     threshold_result = None
     if mel_threshold_enabled and mel_class_index is not None:
@@ -125,7 +133,6 @@ def evaluate_model(
                 raise ValueError(
                     "val_ds is required to optimize the MEL threshold"
                 )
-            val_true, val_probabilities = _collect_predictions(model, val_ds, tta)
             threshold_result = optimize_mel_threshold(
                 val_true, val_probabilities, mel_class_index,
                 mel_threshold_min_recall
@@ -211,6 +218,11 @@ def evaluate_model(
         },
         'per_class': {}
     }
+    if loaded_model_path is not None:
+        summary['checkpoint_path'] = str(loaded_model_path)
+        summary['loaded_model_path'] = str(loaded_model_path)
+    summary['tta'] = bool(tta)
+    summary['prior_alpha'] = float(prior_alpha)
 
     for index, name in enumerate(target_names):
         summary['per_class'][name] = {

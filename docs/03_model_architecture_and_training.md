@@ -65,4 +65,12 @@ El pipeline usa augmentación **online** en el set de entrenamiento y no consume
 Usa transformaciones compatibles con `tf.data`; validación y test son deterministas.
 
 ## Historial de cambios
+- 2026-10-22: Validada la ejecución de DenseNet121 con el flujo de dos fases,
+  monitorización `val_macro_f1` y mixed precision en RTX A4000. E1_B alcanzó
+  accuracy 0.5947, Macro-F1 0.5149 y sensibilidad MEL 0.8365. Esos valores
+  son históricos y usaron postprocesado MEL no completamente registrado, no
+  argmax puro. La adenda v1.3 ejecutó r1–r6 en validation y ninguna pasó el
+  gate. Se corrigió la propagación de `mode: max` a
+  `ReduceLROnPlateau`. La afirmación histórica de fine-tuning a `1e-5` no
+  corresponde a la configuración vigente, que usa `1e-4`.
 - 2026-10-21: Añadidas CNN-BiLSTM, fine-tuning de todo el backbone salvo BatchNorm y selección por Macro-F1.

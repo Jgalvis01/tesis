@@ -209,6 +209,7 @@ def run_training(args, config: dict, logger: logging.Logger):
                     'SparseFocalLoss': SparseFocalLoss,
                 }
             )
+            best_model._loaded_model_path = str(best_model_path)
             # Saltar a evaluación
             _evaluate_and_finish(
                 best_model, val_ds, test_ds, loader, mel_index,
@@ -265,6 +266,16 @@ def run_training(args, config: dict, logger: logging.Logger):
     if resume_phase == 'phase2':
         # Solo fase 2
         callbacks_p2_conf = copy.deepcopy(callbacks_conf)
+        phase2_conf = config.get('phase2', {})
+        callbacks_p2_conf['lr_schedule'] = phase2_conf.get('lr_schedule', 'plateau')
+        callbacks_p2_conf['learning_rate'] = phase2_conf.get('learning_rate', 1e-4)
+        callbacks_p2_conf.update({
+            'lr_start': phase2_conf.get('lr_start', 1e-5),
+            'lr_peak': phase2_conf.get('lr_peak', phase2_conf.get('learning_rate', 1e-4)),
+            'lr_end': phase2_conf.get('lr_end', 1e-6),
+            'warmup_epochs': phase2_conf.get('warmup_epochs', 2),
+        })
+        callbacks_p2_conf['epochs'] = config.get('phase2', {}).get('epochs', 60)
         callbacks_p2_conf['early_stopping']['patience'] = config.get('phase2', {}).get('patience', 12)
         callbacks_p2_conf['reduce_lr']['patience'] = config.get('phase2', {}).get('rlr_patience', 4)
         callbacks_p2_conf['reduce_lr']['factor'] = config.get('phase2', {}).get('rlr_factor', 0.3)
@@ -290,6 +301,16 @@ def run_training(args, config: dict, logger: logging.Logger):
             val_ds=val_ds, y_val=y_val, mel_idx=mel_index
         )
         callbacks_p2_conf = copy.deepcopy(callbacks_conf)
+        phase2_conf = config.get('phase2', {})
+        callbacks_p2_conf['lr_schedule'] = phase2_conf.get('lr_schedule', 'plateau')
+        callbacks_p2_conf['learning_rate'] = phase2_conf.get('learning_rate', 1e-4)
+        callbacks_p2_conf.update({
+            'lr_start': phase2_conf.get('lr_start', 1e-5),
+            'lr_peak': phase2_conf.get('lr_peak', phase2_conf.get('learning_rate', 1e-4)),
+            'lr_end': phase2_conf.get('lr_end', 1e-6),
+            'warmup_epochs': phase2_conf.get('warmup_epochs', 2),
+        })
+        callbacks_p2_conf['epochs'] = config.get('phase2', {}).get('epochs', 60)
         callbacks_p2_conf['early_stopping']['patience'] = config.get('phase2', {}).get('patience', 12)
         callbacks_p2_conf['reduce_lr']['patience'] = config.get('phase2', {}).get('rlr_patience', 4)
         callbacks_p2_conf['reduce_lr']['factor'] = config.get('phase2', {}).get('rlr_factor', 0.3)
@@ -309,6 +330,10 @@ def run_training(args, config: dict, logger: logging.Logger):
             class_weight_dict=class_weight_dict,
             mel_class_index=mel_index
         )
+
+    if args.skip_test:
+        logger.info("Evaluación de test omitida (--skip-test); se conservaron los checkpoints.")
+        return
 
     # ── 9. Evaluar sobre test ──────────────────────────────────────────
     logger.info("=" * 60)
@@ -353,7 +378,10 @@ def _evaluate_and_finish(model, val_ds, test_ds, loader, mel_index,
         label_map=loader.label_map,
         output_dir=eval_dir,
         mel_class_index=mel_index,
-        mel_threshold_enabled=True
+        mel_threshold_enabled=True,
+        loaded_model_path=getattr(model, '_loaded_model_path', None),
+        tta=False,
+        prior_alpha=0.0,
     )
 
     run_config_path = eval_dir / 'run_config.json'
@@ -361,6 +389,9 @@ def _evaluate_and_finish(model, val_ds, test_ds, loader, mel_index,
         with run_config_path.open('r', encoding='utf-8') as handle:
             run_config = json.load(handle)
         run_config['mel_threshold'] = summary['mel_threshold']
+        run_config['checkpoint_path'] = summary.get('loaded_model_path')
+        run_config['tta'] = False
+        run_config['prior_alpha'] = 0.0
         with run_config_path.open('w', encoding='utf-8') as handle:
             json.dump(run_config, handle, indent=2)
 
@@ -438,6 +469,10 @@ Ejemplos:
         '--evaluate-only', type=str, default=None,
         help='Solo evaluar un modelo ya entrenado (ruta al .keras)'
     )
+    parser.add_argument(
+        '--skip-test', action='store_true',
+        help='No evaluar test; usar durante diagnósticos y selección en validation'
+    )
 
     args = parser.parse_args()
 
@@ -498,6 +533,9 @@ Ejemplos:
             mel_class_index=loader.mel_class_index,
             val_ds=val_ds,
             mel_threshold_enabled=False,
+            loaded_model_path=str(model_path),
+            tta=False,
+            prior_alpha=0.0,
         )
         logger.info(f"Evaluación completada. Resultados en: {eval_dir}")
         return

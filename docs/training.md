@@ -100,7 +100,53 @@ Consolida resultados de todas las corridas en `experiments/comparison.csv`.
 - Normalización de backbone on-the-fly, no en disco
 - Imágenes de entrada: PNG uint8 [0,255], 224×224×3
 
+## Ejecución validada del proyecto
+
+El 22 de octubre de 2026 se completó el primer entrenamiento oficial E1_B con
+DenseNet121 y el split agrupado por `lesion_id`:
+
+| Elemento | Resultado |
+|---|---|
+| Imágenes procesadas | 10.015, sin errores |
+| Split | `ham10000_grouped_seed42.csv` |
+| Conteos | train 7.153, val 1.431, test 1.431 |
+| Hash del split | `6fe64fac8a2a80c1` |
+| Hardware | NVIDIA RTX A4000, 16 GB |
+| Entorno | Python 3.12.3, TensorFlow 2.21.0, Keras 3.15.1 |
+| Tests CPU | 4 passed |
+| Accuracy de test histórica* | 0.5947 |
+| Balanced accuracy | 0.5742 |
+| Macro-F1 | 0.5149 |
+| Sensibilidad MEL histórica* | 0.8365 |
+| Gate | FAIL: accuracy y Macro-F1 bajo el umbral |
+
+*La primera evaluación aplicó un umbral MEL optimizado sobre validation y no
+registró de forma completa la ruta/postprocesado; estos valores son históricos
+y no comparables con argmax puro. La adenda v1.3 ejecutó r1–r6 solo en
+validation y ninguna pasó el gate, por lo que no se repitió test.*
+
+Los artefactos están en
+`training/experiments/densenet121_20261022_170402/`. E1_B produjo checkpoints
+de fase 1 y fase 2, reportes JSON, matriz de confusión y logs. E2–E7 no se
+iniciaron porque el gate debe diagnosticarse antes de continuar.
+
+Durante la ejecución se corrigieron tres problemas:
+
+1. El `DatasetLoader` importaba el `src` de `training` en lugar de los módulos
+   de `preprocessing`; ahora usa imports explícitos `preprocessing.src.*`.
+2. `ReduceLROnPlateau` no recibía el `mode` del YAML; ahora respeta
+   `mode: max` para `val_macro_f1`.
+3. `check_gate.py` referenciaba una variable no definida; ahora evalúa cada
+   métrica contra su umbral y reporta los fallos.
+
+Además, se ajustaron los datos de la prueba de pesos de clase para que las
+frecuencias de las clases realmente fueran diferentes. No se modificó la
+lógica de `class_weights.py`.
+
 ## Historial de cambios
+
+- 2026-10-22: Documentada la preparación de HAM10000 desde el archivo local de Kaggle, el preprocesamiento completo, los splits, la validación GPU, E1_B y sus métricas. Agregadas las correcciones de imports, callback y gate. Retirado el supuesto de que E1_B estaba aprobado: el resultado medido no supera el gate y E2–E7 quedan bloqueados.
+- 2026-10-22: Adenda v1.3: D7–D9, D8 aprobado con accuracy 1.0 en 256 imágenes, r1–r6 ejecutadas solo en validation y corrección del registro de checkpoint/postprocesado. Ninguna corrida pasó el gate; E2–E7 siguen bloqueados.
 - 2026-10-21: Cierre de pipeline para entrenamiento: split CSV obligatorio en ambos modos, augmentación antes de normalización, ABCD/scaler, focal loss, threshold MEL, gate de sanidad, hash de split, timer por época y ROI opcional. Aún se requieren las dependencias Python y el dataset para ejecutar las pruebas de runtime.
 - 2026-10-21: Añadidos protocolos de split reproducibles (agrupado y aleatorio), pipeline original-only con pesos por muestra, métricas `val_macro_f1`, CNN-BiLSTM, fine-tuning completo salvo BatchNorm, evaluación con AUC/IC bootstrap/TTA y extracción ABCD/ROI.
 - 2026-09-29: Migración de Google Colab a entrenamiento local GPU NVIDIA. Añadidos: `train.py`, `evaluate.py`, `export.py`, `check_env.py`, `src/utils/{gpu.py, seeds.py}`, `__init__.py` en todos los paquetes. DatasetLoader soporta modo `class_folders` y `preprocessing`. Trainer soporta `--resume`. Config guarda por corrida. Mixed precision y multi-GPU configurables. Requirements documentados con compatibilidad CUDA.

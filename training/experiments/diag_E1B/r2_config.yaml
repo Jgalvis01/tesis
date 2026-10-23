@@ -1,0 +1,79 @@
+dataset: ham10000
+data_mode: auto
+data_dir: ../preprocessing/data/processed/ham10000
+augmented_dir: ../preprocessing/data/augmented/ham10000/train
+metadata_csv: ../preprocessing/data/raw/ham10000/HAM10000_metadata.csv
+use_augmented: false
+cache_in_memory: true
+architecture: densenet121
+input_shape:
+- 224
+- 224
+- 3
+clinical_features:
+  enabled: false
+  n_clinical: 0
+  csv: features/abcd_features.csv
+  scaler: features/abcd_scaler_seed42.joblib
+loss: sparse_categorical_crossentropy
+focal_gamma: 2.0
+phase1:
+  learning_rate: 0.001
+  patience: 5
+  epochs: 15
+  rlr_patience: 6
+  rlr_factor: 0.5
+scratch:
+  learning_rate: 0.001
+  epochs: 100
+  patience: 20
+phase2:
+  enabled: true
+  learning_rate: 0.0001
+  bn_trainable: false
+  lr_schedule: cosine_warmup
+  patience: 15
+  epochs: 40
+  rlr_patience: 4
+  rlr_factor: 0.3
+  lr_start: 1.0e-05
+  lr_peak: 5.0e-05
+  lr_end: 1.0e-06
+  warmup_epochs: 2
+batch_size: 32
+max_epochs: 100
+class_weights:
+  mode: sqrt_balanced
+seed: 42
+split:
+  protocol: grouped
+  csv: splits/ham10000_grouped_seed42.csv
+  seed: 42
+  train_size: 0.7
+  val_size: 0.15
+augmentation_online:
+  flip: horizontal_and_vertical
+  rotation_deg: 20
+  zoom: 0.1
+  brightness: 0.15
+  contrast: 0.15
+callbacks:
+  early_stopping:
+    monitor: val_macro_f1
+    mode: max
+    patience: 15
+    min_delta: 0.001
+    min_epochs: 20
+  reduce_lr:
+    monitor: val_macro_f1
+    mode: max
+    factor: 0.3
+    patience: 6
+    min_lr: 1.0e-07
+  checkpoint:
+    monitor: val_macro_f1
+    mode: max
+  csv_logger: true
+  tensorboard: true
+mixed_precision: 'true'
+experiments_dir: experiments/diag_E1B/runs/r2

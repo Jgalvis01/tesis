@@ -39,7 +39,7 @@ tesis/
 ```
 PC Local (preprocessing)
   └─ run_preprocessing.py       # Redimensionar, denoise, CLAHE
-  └─ run_augmentation.py        # Albumentations: variantes/imagen → disk
+  └─ run_augmentation.py        # Artefacto opcional/histórico; no usado en E1_B
 
 Equipo con GPU NVIDIA (training)
   └─ train.py                   # Carga datos, entrena con GPU
@@ -56,6 +56,9 @@ Equipo con GPU NVIDIA (training)
 ### Decisiones técnicas
 - **Normalización delegada al consumidor**: Las imágenes se guardan en disco como uint8 [0,255]. La normalización específica del backbone (`preprocess_input`) se aplica on-the-fly en `DatasetLoader` para soportar múltiples arquitecturas sin duplicar el dataset.
 - **Augmentación online**: Se entrenan las imágenes originales y se aplican transformaciones aleatorias en cada época. `data/augmented/` se conserva como artefacto histórico, pero no participa en los experimentos reproducibles.
+- **Carga entre módulos**: El loader importa explícitamente `preprocessing.src.*`
+  desde la raíz del proyecto para evitar el conflicto entre los dos paquetes
+  internos llamados `src`.
 - **Transfer learning en 2 fases**: (1) Cabezal con backbone congelado → (2) Fine-tuning de los últimos bloques. BatchNorm en modo inferencia durante fine-tuning.
 - **Monitoreo por val_macro_f1**: las métricas macro evitan que la clase NV domine la selección del checkpoint.
 
@@ -67,5 +70,7 @@ Equipo con GPU NVIDIA (training)
 - Notebooks solo como referencia, no como código ejecutable oficial
 
 ## Historial de cambios
+
+- 2026-10-22: Documentada la ejecución real de E1_B, la integración validada entre `training` y `preprocessing` y el uso de 10.015 imágenes procesadas. La augmentación offline dejó de formar parte del flujo oficial; se conserva únicamente como artefacto histórico.
 - 2026-10-21: Documentados los splits persistidos por lesión/imagen, el pipeline original-only, la selección por Macro-F1 y las arquitecturas CNN-BiLSTM.
 - 2026-09-29: Creado. Documentación de la estructura post-migración a GPU NVIDIA local. Añadida sección de patrones de diseño y decisiones técnicas.

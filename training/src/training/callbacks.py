@@ -48,6 +48,20 @@ class EpochTimer(tf.keras.callbacks.Callback):
             logs["sec_per_epoch"] = time.perf_counter() - self._started
 
 
+class DelayedEarlyStopping(tf.keras.callbacks.EarlyStopping):
+    """Do not stop before the configured minimum number of epochs."""
+
+    def __init__(self, min_epochs=0, **kwargs):
+        super().__init__(**kwargs)
+        self.min_epochs = int(min_epochs)
+
+    def on_epoch_end(self, epoch, logs=None):
+        super().on_epoch_end(epoch, logs)
+        if epoch + 1 < self.min_epochs:
+            self.wait = 0
+            self.stopped_epoch = 0
+
+
 def generate_run_id(architecture: str) -> str:
     """
     Genera un ID único para la corrida de entrenamiento.
@@ -96,26 +110,52 @@ def build_callbacks(config: dict, run_id: str, experiments_dir: str = 'experimen
     # ── EarlyStopping ──────────────────────────────────────────────────
     es_conf = config.get('early_stopping', {})
     callbacks.append(
-        tf.keras.callbacks.EarlyStopping(
+        DelayedEarlyStopping(
             monitor=es_conf.get('monitor', 'val_loss'),
             mode=es_conf.get('mode', 'min'),
             patience=es_conf.get('patience', 10),
+            min_epochs=es_conf.get('min_epochs', 0),
             restore_best_weights=True,
             verbose=1
         )
     )
 
-    # ── ReduceLROnPlateau ──────────────────────────────────────────────
-    lr_conf = config.get('reduce_lr', {})
-    callbacks.append(
-        tf.keras.callbacks.ReduceLROnPlateau(
-            monitor=lr_conf.get('monitor', 'val_loss'),
-            factor=lr_conf.get('factor', 0.5),
-            patience=lr_conf.get('patience', 4),
-            min_lr=lr_conf.get('min_lr', 1e-7),
-            verbose=1
+    # ── Learning-rate schedule ────────────────────────────────────────
+    if config.get('lr_schedule', 'plateau') == 'cosine_warmup':
+        start_lr = float(config.get('lr_start', 1e-5))
+        peak_lr = float(config.get('lr_peak', config.get('learning_rate', 1e-4)))
+        end_lr = float(config.get('lr_end', 1e-6))
+        warmup_epochs = max(int(config.get('warmup_epochs', 2)), 1)
+        epochs = max(int(config.get('epochs', 1)), 1)
+
+        def cosine_schedule(epoch, _):
+            if epoch < warmup_epochs:
+                return start_lr + (peak_lr - start_lr) * (
+                    epoch / warmup_epochs
+                )
+            progress = min(
+                (epoch - warmup_epochs) / max(epochs - warmup_epochs - 1, 1),
+                1.0,
+            )
+            return end_lr + (peak_lr - end_lr) * (
+                1 + np.cos(np.pi * progress)
+            ) / 2
+
+        callbacks.append(tf.keras.callbacks.LearningRateScheduler(
+            cosine_schedule, verbose=1
+        ))
+    else:
+        lr_conf = config.get('reduce_lr', {})
+        callbacks.append(
+            tf.keras.callbacks.ReduceLROnPlateau(
+                monitor=lr_conf.get('monitor', 'val_loss'),
+                mode=lr_conf.get('mode', 'auto'),
+                factor=lr_conf.get('factor', 0.5),
+                patience=lr_conf.get('patience', 4),
+                min_lr=lr_conf.get('min_lr', 1e-7),
+                verbose=1
+            )
         )
-    )
 
     # ── CSVLogger ──────────────────────────────────────────────────────
     if config.get('csv_logger', True):

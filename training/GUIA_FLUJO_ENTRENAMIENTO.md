@@ -917,7 +917,38 @@ Y que `clinical_features.enabled` esté en `true`.
 
 ## 20. Definición de flujo terminado
 
-El flujo está listo para la fase de entrenamiento cuando:
+### Estado de la ejecución del 22-oct-2026
+
+El flujo de preparación y el primer entrenamiento ya fueron ejecutados:
+
+- HAM10000 localizado en `archive/` y preparado en `preprocessing/data/raw/ham10000/`.
+- 10.015 imágenes procesadas en `preprocessing/data/processed/ham10000/`.
+- Splits agrupado y aleatorio generados con seed 42.
+- Preflight de E1_B aprobado.
+- E1_B finalizado con DenseNet121 y protocolo agrupado.
+- Resultado histórico E1_B: accuracy 0.5947, balanced accuracy 0.5742,
+  Macro-F1 0.5149 y sensibilidad MEL 0.8365. Se obtuvo con postprocesado MEL
+  no completamente registrado, no con argmax puro. La adenda v1.3 ejecutó
+  r1–r6 solo en validation y ninguna pasó el gate.
+- El gate falló por accuracy y Macro-F1; E2–E7 permanecen bloqueados hasta
+  completar el diagnóstico.
+
+Se corrigieron durante la ejecución el conflicto de imports entre los dos
+paquetes `src`, el modo de `ReduceLROnPlateau` y la variable no definida del
+gate. Los tests de entrenamiento quedaron en 4/4.
+
+La preparación y la primera corrida ya están completadas, pero el flujo
+experimental completo todavía no está terminado. En el estado actual:
+
+- las dependencias están instaladas;
+- `check_env.py` termina correctamente con GPU;
+- existen los CSV de split;
+- las pruebas CPU pasan;
+- E1_B se ejecutó y guarda sus artefactos;
+- el gate de E1_B **no pasa** por accuracy y Macro-F1;
+- E2–E7 deben permanecer detenidos hasta diagnosticar E1_B.
+
+El flujo experimental se considerará terminado cuando:
 
 - las dependencias están instaladas;
 - `check_env.py` termina correctamente;

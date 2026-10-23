@@ -62,3 +62,10 @@ Se implementan en `dataset_loader._augment_online()` usando exclusivamente `tf.i
 | Zoom (recorte+resize) | 80–100% del tamaño | Distancia del dermatoscopio |
 
 **Limitaciones intencionales:** No se modifica el *hue* (el matiz está ligado a la patología) ni se aplican shears grandes que deformen la geometría de la lesión.
+
+## Historial de cambios
+
+- 2026-10-22: Confirmado en la ejecución E1_B que `data/augmented/` no se
+  consume. Las imágenes procesadas originales se usan como fuente y la
+  augmentación ocurre online únicamente en train. La augmentación offline se
+  conserva solo como artefacto histórico.

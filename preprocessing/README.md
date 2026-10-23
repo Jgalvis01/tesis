@@ -75,6 +75,34 @@ python scripts/run_preprocessing.py "data/raw/ham10000"
 
 *Nota: Por el diseño actual, todas las salidas y resúmenes de advertencias quedan registrados en el archivo de log dentro de `logs/preprocessing.log` y en el `manifest` correspondiente.*
 
+## Ejecución validada con HAM10000
+
+El 22 de octubre de 2026 se procesó el dataset local ubicado originalmente en
+`archive/`, con 10.015 imágenes y `HAM10000_metadata.csv`. El comando se
+ejecutó desde este módulo para que las rutas relativas de configuración fueran
+correctas:
+
+```bash
+cd preprocessing
+python scripts/run_preprocessing.py data/raw/ham10000 \
+  --config config/pipeline_config.yaml \
+  --workers 8
+```
+
+Resultado: 10.015 imágenes procesadas, 0 errores, salida en
+`data/processed/ham10000/` y `manifest.json` generado.
+
+La carpeta `data/augmented/` no participa en los experimentos oficiales de
+training actuales; el entrenamiento aplica augmentación online sobre las
+imágenes procesadas originales.
+
+## Historial de cambios
+
+- 2026-10-22: Documentada la ejecución real de HAM10000: 10.015 imágenes
+  procesadas sin errores mediante 8 workers y manifest generado. Aclarado que
+  la salida procesada es la fuente del entrenamiento y que la augmentación
+  offline no se consume en el flujo oficial.
+
 ## Arquitectura por Módulos
 
 *   **Curación y Adaptadores (`src/curation`)**: Aísla las diferencias entre datasets. Agregar un dataset nuevo solo requiere crear un nuevo *Adapter*, el resto del código no se toca.

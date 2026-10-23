@@ -143,9 +143,33 @@ class DatasetLoader:
         weight_vec = weights_vector(
             train_df['label_idx'].values, len(self.label_map), weight_mode
         )
-        train_ds = self._build_dataset(
-            train_df, batch_size, shuffle=True, augment=True, sample_weights=weight_vec
-        )
+        sampling = self.config.get("sampling", "none")
+        if sampling == "balanced":
+            class_datasets = []
+            class_counts = []
+            for class_index in range(len(self.label_map)):
+                class_df = train_df[train_df["label_idx"] == class_index]
+                class_counts.append(len(class_df))
+                class_datasets.append(
+                    self._build_dataset(
+                        class_df, batch_size, shuffle=True, augment=True,
+                        sample_weights=None,
+                    ).repeat()
+                )
+            probabilities = np.asarray(class_counts, dtype=np.float64) ** 0.5
+            probabilities /= probabilities.sum()
+            steps = int(np.ceil(len(train_df) / batch_size))
+            train_ds = tf.data.Dataset.sample_from_datasets(
+                class_datasets,
+                weights=probabilities.tolist(),
+                seed=self.config.get("seed", 42),
+                stop_on_empty_dataset=False,
+            ).take(steps)
+        else:
+            train_ds = self._build_dataset(
+                train_df, batch_size, shuffle=True, augment=True,
+                sample_weights=weight_vec
+            )
         val_ds = self._build_dataset(val_df, batch_size, shuffle=False, augment=False)
         test_ds = self._build_dataset(test_df, batch_size, shuffle=False, augment=False)
 
@@ -286,7 +310,8 @@ class DatasetLoader:
         Requiere que preprocessing/src/ esté disponible en el proyecto.
         """
         # Agregar preprocessing/src al path para importar
-        _PREPROCESSING_ROOT = Path(__file__).resolve().parent.parent.parent.parent / 'preprocessing'
+        _PROJECT_ROOT = Path(__file__).resolve().parents[3]
+        _PREPROCESSING_ROOT = _PROJECT_ROOT / 'preprocessing'
         if not _PREPROCESSING_ROOT.exists():
             raise FileNotFoundError(
                 f"No se encontró el módulo preprocessing en {_PREPROCESSING_ROOT}.\n"
@@ -295,12 +320,12 @@ class DatasetLoader:
                 f"Alternativa: usa data_mode='class_folders' con datos organizados por clase."
             )
 
-        sys.path.insert(0, str(_PREPROCESSING_ROOT))
+        sys.path.insert(0, str(_PROJECT_ROOT))
 
-        from src.curation.adapters.ham10000_adapter import HAM10000Adapter
-        from src.curation.metadata_linker import MetadataLinker
-        from src.curation.deduplication import Deduplicator
-        from src.ingestion.batch_loader import BatchLoader
+        from preprocessing.src.curation.adapters.ham10000_adapter import HAM10000Adapter
+        from preprocessing.src.curation.metadata_linker import MetadataLinker
+        from preprocessing.src.curation.deduplication import Deduplicator
+        from preprocessing.src.ingestion.batch_loader import BatchLoader
 
         # Escanear imágenes procesadas
         loader = BatchLoader(self.data_dir)

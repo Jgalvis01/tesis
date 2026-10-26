@@ -37,3 +37,4 @@ def _focal_loss(gamma: float = 2.0, alpha: float = 0.25):
         return tf.reduce_mean(focal_weight * ce)
 
     return focal_loss_fn
+

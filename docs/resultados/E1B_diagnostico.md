@@ -100,3 +100,4 @@ Configuraciones almacenadas en [`docs/resultados/E1B_configs/`](E1B_configs/):
 
 ## Historial de cambios
 - 2026-10-26: Consolidados `REPORTE.md` y `REPORTE_ADENDA.md` (D1–D9 y corridas r1–r6) en `docs/resultados/E1B_diagnostico.md`. Documentado que el resultado histórico de test de E1_B usó `mel_threshold=0.17` y que `r6` (muestreo balanceado) colapsó y fue retirado.
+

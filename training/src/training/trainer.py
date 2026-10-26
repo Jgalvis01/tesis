@@ -1,54 +1,76 @@
 """
-Motor de entrenamiento en dos fases (transfer learning).
+Motor de entrenamiento en dos fases (transfer learning) o una fase (scratch).
 
-Fase 1 — Entrenamiento del cabezal (backbone congelado):
-    Solo se entrenan las capas nuevas (GAP + Dense + Softmax).
-    Learning rate alto (1e-3).
-
-Fase 2 — Fine-tuning (bloques superiores descongelados):
-    Se descongelan las capas de los últimos bloque(s) del backbone.
-    Las capas BatchNormalization se mantienen en modo inferencia
-    (training=False) incluso durante fine-tuning — con batch sizes
-    moderados (~32), reentrenar BatchNorm con class_weights altos
-    puede desestabilizar el entrenamiento. Esto es la recomendación
-    oficial de Keras para transfer learning.
-    Learning rate bajo (1e-5), dos órdenes de magnitud menor.
-
-Cambios v2 (2026-09-24):
-    _selective_unfreeze ahora acepta prefijos múltiples separados por
-    coma (ej. "conv4_block,conv5_block"), permitiendo descongelar varios
-    bloques en la Fase 2 sin cambiar la firma pública del método.
+Fase 1 — Entrenamiento del cabezal (backbone congelado).
+Fase 2 — Fine-tuning con descongelamiento `all_except_bn` (y `bn_trainable` configurable),
+         recompilando siempre el modelo y usando `verbose=2` (una línea por época).
 """
 
 import logging
-
 import tensorflow as tf
 from src.training.loss_functions import get_loss
 
 logger = logging.getLogger('training')
 
 
+def count_trainable_params(model: tf.keras.Model) -> int:
+    return int(sum(tf.keras.backend.count_params(w) for w in model.trainable_weights))
+
+
+def count_total_params(model: tf.keras.Model) -> int:
+    return int(model.count_params())
+
+
+def compute_expected_phase2_trainable_params(
+    model: tf.keras.Model,
+    base_model: tf.keras.Model,
+    bn_trainable: bool = False,
+) -> int:
+    """
+    Calcula genéricamente el número esperado de parámetros entrenables en Fase 2:
+    parámetros entrenables de capas no-BN del backbone (más BN si bn_trainable=True)
+    + parámetros entrenables del cabezal (capas fuera de base_model).
+    """
+    backbone_trainable = 0
+    for layer in base_model.layers:
+        is_bn = isinstance(layer, tf.keras.layers.BatchNormalization)
+        if is_bn and not bn_trainable:
+            continue
+        # En una capa activa, sus pesos entrenables son kernel/bias o gamma/beta (excluyendo moving_mean/var)
+        for w in layer.weights:
+            if is_bn:
+                if 'gamma' in w.name or 'beta' in w.name:
+                    backbone_trainable += int(tf.keras.backend.count_params(w))
+            else:
+                if getattr(w, 'trainable', True):
+                    backbone_trainable += int(tf.keras.backend.count_params(w))
+
+    head_trainable = 0
+    for layer in model.layers:
+        if layer is base_model:
+            continue
+        if isinstance(layer, tf.keras.layers.BatchNormalization):
+            for w in layer.weights:
+                if 'gamma' in w.name or 'beta' in w.name:
+                    head_trainable += int(tf.keras.backend.count_params(w))
+        else:
+            for w in layer.trainable_weights:
+                head_trainable += int(tf.keras.backend.count_params(w))
+
+    return backbone_trainable + head_trainable
+
+
 class Trainer:
     """
-    Ejecuta el entrenamiento completo en dos fases.
-
-    Uso:
-        trainer = Trainer(model, base_model, config, builder_module)
-        history = trainer.train(train_ds, val_ds, callbacks, class_weight_dict)
+    Ejecuta el entrenamiento completo en dos fases (preentrenados) o una fase (scratch).
     """
 
     def __init__(self, model: tf.keras.Model, base_model, config: dict, builder_module):
-        """
-        Args:
-            model: Modelo completo (backbone + cabezal).
-            base_model: Backbone extraído (para congelar/descongelar).
-            config: Diccionario completo de training_config.yaml.
-            builder_module: Módulo builder con get_unfreeze_prefix().
-        """
         self.model = model
         self.base_model = base_model
         self.config = config
         self.builder_module = builder_module
+        self.verbose = int(config.get('verbose', 2))
 
     def train(
         self,
@@ -59,37 +81,36 @@ class Trainer:
         class_weight_dict: dict = None,
         mel_class_index: int = None
     ) -> dict:
-        """
-        Ejecuta ambas fases de entrenamiento.
-
-        Args:
-            train_ds: Dataset de entrenamiento.
-            val_ds: Dataset de validación.
-            callbacks_phase1: Callbacks para la fase 1.
-            callbacks_phase2: Callbacks para la fase 2.
-            class_weight_dict: Pesos por clase (opcional).
-            mel_class_index: Índice de la clase 'mel' para Recall.
-
-        Returns:
-            Diccionario con las historias de ambas fases:
-            {'phase1': History, 'phase2': History}
-        """
-        max_epochs = self.config.get('max_epochs', 100)
+        max_epochs = int(self.config.get('max_epochs', 100))
         metrics = self._build_metrics(mel_class_index)
 
         if self.base_model is None:
             scratch = self.config.get('scratch', {})
+            initial_lr = float(
+                scratch.get('lr_start', 1e-5)
+                if scratch.get('lr_schedule', 'cosine_warmup') == 'cosine_warmup'
+                else scratch.get('learning_rate', 1e-3)
+            )
+            clipnorm = float(scratch.get('clipnorm', 1.0))
             self.model.compile(
                 optimizer=tf.keras.optimizers.Adam(
-                    learning_rate=scratch.get('learning_rate', 1e-3), clipnorm=1.0
+                    learning_rate=initial_lr, clipnorm=clipnorm
                 ),
                 loss=get_loss(self.config),
                 metrics=metrics,
             )
+            trainable_count = count_trainable_params(self.model)
+            total_count = count_total_params(self.model)
+            logger.info(
+                f"Entrenamiento scratch (1 fase): {total_count:,} parámetros totales, "
+                f"{trainable_count:,} parámetros entrenables"
+            )
             history = self.model.fit(
-                train_ds, validation_data=val_ds,
-                epochs=scratch.get('epochs', max_epochs),
-                callbacks=callbacks_phase1, verbose=1,
+                train_ds,
+                validation_data=val_ds,
+                epochs=int(scratch.get('epochs', max_epochs)),
+                callbacks=callbacks_phase1,
+                verbose=self.verbose,
             )
             return {'phase1': history, 'phase2': None}
 
@@ -99,7 +120,7 @@ class Trainer:
         logger.info("=" * 60)
 
         self.base_model.trainable = False
-        phase1_lr = self.config.get('phase1', {}).get('learning_rate', 1e-3)
+        phase1_lr = float(self.config.get('phase1', {}).get('learning_rate', 3e-4))
 
         self.model.compile(
             optimizer=tf.keras.optimizers.Adam(learning_rate=phase1_lr, clipnorm=1.0),
@@ -107,48 +128,39 @@ class Trainer:
             metrics=metrics
         )
 
-        trainable_count = sum(
-            tf.keras.backend.count_params(w)
-            for w in self.model.trainable_weights
-        )
-        total_count = sum(
-            tf.keras.backend.count_params(w)
-            for w in self.model.weights
-        )
+        trainable_count = count_trainable_params(self.model)
+        total_count = count_total_params(self.model)
         logger.info(
-            f"Parámetros: {total_count:,} totales, "
-            f"{trainable_count:,} entrenables (solo cabezal)"
+            f"Parámetros Fase 1: {total_count:,} totales, "
+            f"{trainable_count:,} entrenables (solo cabezal, backbone congelado)"
         )
 
         history_phase1 = self.model.fit(
             train_ds,
             validation_data=val_ds,
-            epochs=self.config.get('phase1', {}).get('epochs', max_epochs),
+            epochs=int(self.config.get('phase1', {}).get('epochs', 15)),
             callbacks=callbacks_phase1,
-            verbose=1
+            verbose=self.verbose,
         )
 
-        # ── Fase 2: Fine-tuning (último bloque descongelado) ──────────
+        # ── Fase 2: Fine-tuning ───────────────────────────────────────
         phase2_conf = self.config.get('phase2', {})
         if not phase2_conf.get('enabled', True):
             logger.info("Fase 2 desactivada en configuración. Finalizando.")
             return {'phase1': history_phase1, 'phase2': None}
 
         logger.info("=" * 60)
-        logger.info("FASE 2 — Fine-tuning (último bloque descongelado)")
+        logger.info("FASE 2 — Fine-tuning del backbone")
         logger.info("=" * 60)
 
-        # Descongelar selectivamente
         unfreeze_prefix = self.builder_module.get_unfreeze_prefix()
-        self._selective_unfreeze(
+        bn_trainable = bool(phase2_conf.get('bn_trainable', False))
+        unfreeze_info = self._selective_unfreeze(
             unfreeze_prefix,
-            bn_trainable=phase2_conf.get('bn_trainable', False),
+            bn_trainable=bn_trainable,
         )
 
-        phase2_lr = phase2_conf.get('learning_rate', 1e-5)
-
-        # Recompilar con learning rate reducido
-        # NOTA: Las métricas se reconstruyen porque compile() las reinicia
+        # Recompilar siempre tras cambiar trainable
         metrics_p2 = self._build_metrics(mel_class_index)
         self.model.compile(
             optimizer=tf.keras.optimizers.Adam(
@@ -159,21 +171,20 @@ class Trainer:
             metrics=metrics_p2
         )
 
-        trainable_count_p2 = sum(
-            tf.keras.backend.count_params(w)
-            for w in self.model.trainable_weights
-        )
+        trainable_count_p2 = count_trainable_params(self.model)
         logger.info(
-            f"Parámetros entrenables (fine-tuning): {trainable_count_p2:,} "
-            f"(descongeladas capas con prefijo '{unfreeze_prefix}')"
+            f"Parámetros entrenables Fase 2: {trainable_count_p2:,} "
+            f"(modo='{unfreeze_info['mode']}', bn_trainable={bn_trainable}, "
+            f"capas backbone entrenables={unfreeze_info['unfrozen_layers']}, "
+            f"capas backbone congeladas={unfreeze_info['frozen_layers']})"
         )
 
         history_phase2 = self.model.fit(
             train_ds,
             validation_data=val_ds,
-            epochs=phase2_conf.get('epochs', 60),
+            epochs=int(phase2_conf.get('epochs', 40)),
             callbacks=callbacks_phase2,
-            verbose=1
+            verbose=self.verbose,
         )
 
         return {'phase1': history_phase1, 'phase2': history_phase2}
@@ -186,24 +197,6 @@ class Trainer:
         class_weight_dict: dict = None,
         mel_class_index: int = None
     ) -> dict:
-        """
-        Ejecuta solo la fase 2 (fine-tuning) para reanudación.
-
-        Usado cuando --resume detecta que la fase 1 ya se completó
-        y solo queda ejecutar fine-tuning.
-
-        Args:
-            train_ds: Dataset de entrenamiento.
-            val_ds: Dataset de validación.
-            callbacks_phase2: Callbacks para la fase 2.
-            class_weight_dict: Pesos por clase (opcional).
-            mel_class_index: Índice de la clase 'mel' para Recall.
-
-        Returns:
-            Diccionario {'phase1': None, 'phase2': History}
-        """
-        max_epochs = self.config.get('max_epochs', 100)
-
         phase2_conf = self.config.get('phase2', {})
         if not phase2_conf.get('enabled', True):
             logger.info("Fase 2 desactivada en configuración. Nada que reanudar.")
@@ -213,151 +206,127 @@ class Trainer:
         logger.info("REANUDACIÓN — FASE 2 (Fine-tuning)")
         logger.info("=" * 60)
 
-        # Descongelar selectivamente
         unfreeze_prefix = self.builder_module.get_unfreeze_prefix()
-        self._selective_unfreeze(
+        bn_trainable = bool(phase2_conf.get('bn_trainable', False))
+        unfreeze_info = self._selective_unfreeze(
             unfreeze_prefix,
-            bn_trainable=phase2_conf.get('bn_trainable', False),
+            bn_trainable=bn_trainable,
         )
 
-        phase2_lr = phase2_conf.get('learning_rate', 1e-5)
         metrics_p2 = self._build_metrics(mel_class_index)
-
         self.model.compile(
             optimizer=tf.keras.optimizers.Adam(
                 learning_rate=self._phase2_learning_rate(phase2_conf, train_ds),
+                clipnorm=1.0,
             ),
-            loss=tf.keras.losses.SparseCategoricalCrossentropy(),
+            loss=get_loss(self.config),
             metrics=metrics_p2
         )
 
-        trainable_count = sum(
-            tf.keras.backend.count_params(w)
-            for w in self.model.trainable_weights
-        )
+        trainable_count = count_trainable_params(self.model)
         logger.info(
-            f"Parámetros entrenables (fine-tuning): {trainable_count:,} "
-            f"(descongeladas capas con prefijo '{unfreeze_prefix}')"
+            f"Parámetros entrenables Fase 2: {trainable_count:,} "
+            f"(modo='{unfreeze_info['mode']}', bn_trainable={bn_trainable}, "
+            f"capas backbone entrenables={unfreeze_info['unfrozen_layers']}, "
+            f"capas backbone congeladas={unfreeze_info['frozen_layers']})"
         )
 
         history_phase2 = self.model.fit(
             train_ds,
             validation_data=val_ds,
-            epochs=max_epochs,
+            epochs=int(phase2_conf.get('epochs', 40)),
             callbacks=callbacks_phase2,
-            verbose=1
+            verbose=self.verbose,
         )
 
         return {'phase1': None, 'phase2': history_phase2}
 
     def _phase2_learning_rate(self, phase2_conf: dict, train_ds):
-        """Return the configured phase-2 LR, optionally as a cosine schedule."""
-        initial = float(phase2_conf.get('learning_rate', 1e-5))
+        initial = float(phase2_conf.get('learning_rate', 5e-5))
         if phase2_conf.get('lr_schedule') == 'cosine_warmup':
             return float(phase2_conf.get('lr_start', 1e-5))
         return initial
 
-    def _selective_unfreeze(self, prefix: str, bn_trainable: bool = False):
+    def _selective_unfreeze(self, prefix: str, bn_trainable: bool = False) -> dict:
         """
-        Descongelar selectivamente las capas del backbone.
-
-        Acepta un prefijo simple (ej. "conv5_block") o múltiples prefijos
-        separados por coma (ej. "conv4_block,conv5_block") para descongelar
-        varios bloques simultáneamente.
-
-        Solo descongelar capas cuyo nombre empieza con alguno de los
-        prefijos dados. Las capas BatchNormalization se dejan como
-        entrenables=True pero el modelo se invoca con training=False en
-        el forward pass (esto se maneja porque el modelo fue construido
-        con la API funcional y base_model(inputs, training=False)).
-
-        Estrategia: marcar todo el backbone como trainable=True, luego
-        recongelar todo lo que NO comience con ninguno de los prefijos.
+        Descongela las capas del backbone según `prefix` y `bn_trainable`.
+        Cuando `prefix == 'all_except_bn'`, habilita todas las capas del backbone
+        excepto BatchNormalization (salvo que `bn_trainable=True`).
         """
-        if prefix in ("all_except_bn", "conv4_block"):
-            for layer in self.base_model.layers:
-                layer.trainable = (
-                    bn_trainable or
-                    not isinstance(layer, tf.keras.layers.BatchNormalization)
-                )
-            return
         self.base_model.trainable = True
-
-        # Soportar prefijos múltiples separados por coma
-        prefixes = [p.strip() for p in prefix.split(',')]
-
         unfrozen_count = 0
         frozen_count = 0
-        bn_count = 0
+        bn_frozen_count = 0
 
+        if prefix in ("all_except_bn", "", None):
+            mode_desc = "all_except_bn" if not bn_trainable else "all_including_bn"
+            for layer in self.base_model.layers:
+                is_bn = isinstance(layer, tf.keras.layers.BatchNormalization)
+                layer.trainable = bool(bn_trainable or not is_bn)
+                if layer.trainable:
+                    unfrozen_count += 1
+                else:
+                    frozen_count += 1
+                    if is_bn:
+                        bn_frozen_count += 1
+            logger.info(
+                f"Fine-tuning ({mode_desc}): {unfrozen_count} capas del backbone descongeladas, "
+                f"{frozen_count} capas congeladas ({bn_frozen_count} BatchNorm)"
+            )
+            return {
+                "mode": mode_desc,
+                "unfrozen_layers": unfrozen_count,
+                "frozen_layers": frozen_count,
+                "bn_frozen_layers": bn_frozen_count,
+            }
+
+        prefixes = [p.strip() for p in prefix.split(',')]
         for layer in self.base_model.layers:
             matches_prefix = any(layer.name.startswith(p) for p in prefixes)
             if matches_prefix:
-                # Capa del bloque a descongelar
-                layer.trainable = True
-                unfrozen_count += 1
-
-                # BatchNormalization: trainable=True permite ajustar gamma/beta,
-                # pero training=False en el forward pass evita recalcular
-                # media/varianza móvil (que se desestabiliza con class_weights
-                # altos y batch_size moderado).
-                if isinstance(layer, tf.keras.layers.BatchNormalization) and not bn_trainable:
-                    layer.trainable = False
-                    bn_count += 1
+                is_bn = isinstance(layer, tf.keras.layers.BatchNormalization)
+                layer.trainable = bool(bn_trainable or not is_bn)
+                if layer.trainable:
+                    unfrozen_count += 1
+                else:
+                    frozen_count += 1
+                    bn_frozen_count += 1
             else:
-                # Capa de bloques anteriores: recongelar
                 layer.trainable = False
                 frozen_count += 1
 
         logger.info(
-            f"Fine-tuning: {unfrozen_count} capas descongeladas "
-            f"({bn_count} BatchNorm en modo inferencia), "
-            f"{frozen_count} capas congeladas | prefijos: {prefixes}"
+            f"Fine-tuning (prefijos={prefixes}, bn_trainable={bn_trainable}): "
+            f"{unfrozen_count} capas descongeladas, {frozen_count} capas congeladas "
+            f"({bn_frozen_count} BatchNorm)"
         )
+        return {
+            "mode": f"prefix:{prefix}",
+            "unfrozen_layers": unfrozen_count,
+            "frozen_layers": frozen_count,
+            "bn_frozen_layers": bn_frozen_count,
+        }
 
     def _build_metrics(self, mel_class_index: int = None) -> list:
-        """
-        Construye las métricas de entrenamiento.
-
-        Incluye accuracy general y recall de melanoma específico
-        (la prioridad clínica del anteproyecto es minimizar falsos
-        negativos de melanoma).
-        """
         metrics = [
             tf.keras.metrics.SparseCategoricalAccuracy(name='accuracy')
         ]
-
         if mel_class_index is not None:
-            # Recall específico para la clase melanoma
-            # Usamos un wrapper custom porque Recall(class_id=N) en
-            # Keras 3 no soporta etiquetas sparse (enteros) — espera
-            # one-hot. Este wrapper convierte sobre la marcha.
             metrics.append(
                 SparseClassRecall(
                     class_id=mel_class_index,
                     name='recall_mel'
                 )
             )
-
         return metrics
 
 
 class SparseClassRecall(tf.keras.metrics.Metric):
-    """
-    Recall para una clase específica con etiquetas sparse (enteros).
-
-    Keras 3's Recall(class_id=N) falla con SparseCategoricalCrossentropy
-    porque intenta hacer y_true[:, N] sobre un tensor 1D.
-
-    Este wrapper convierte y_true de enteros a one-hot antes de delegar
-    al cálculo binario de Recall para la clase indicada.
-    """
+    """Recall para una clase específica con etiquetas sparse (enteros)."""
 
     def __init__(self, class_id: int = 4, name: str = 'sparse_class_recall', **kwargs):
         super().__init__(name=name, **kwargs)
         self.class_id = class_id
-        # Keras 3 (TF 2.16+): add_variable() fue eliminado, usar add_weight()
-        # shape=() es obligatorio en la nueva API — escalar, no vector
         self.true_positives = self.add_weight(
             name='true_positives', shape=(), initializer='zeros'
         )
@@ -366,8 +335,7 @@ class SparseClassRecall(tf.keras.metrics.Metric):
         )
 
     def update_state(self, y_true, y_pred, sample_weight=None):
-        # y_true: (batch,) enteros  |  y_pred: (batch, n_classes) softmax
-        y_true = tf.cast(tf.squeeze(y_true), tf.int32)
+        y_true = tf.cast(tf.reshape(y_true, [-1]), tf.int32)
         y_true_binary = tf.cast(tf.equal(y_true, self.class_id), tf.float32)
         y_pred_binary = tf.cast(
             tf.equal(tf.argmax(y_pred, axis=-1), self.class_id), tf.float32

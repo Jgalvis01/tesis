@@ -172,6 +172,7 @@ def execute_single_run(
     from src.training.trainer import (
         Trainer,
         SparseClassRecall,
+        CosineWarmupSchedule,
         count_trainable_params,
         count_total_params,
     )
@@ -300,6 +301,9 @@ def execute_single_run(
     # por ValMacroMetrics en la última época antes de restore_best_weights.
     active_cbs = callbacks_p2 if final_phase == "phase2" else callbacks_p1
     val_metric_cb = next((c for c in active_cbs if hasattr(c, "last_probabilities")), None)
+    if val_metric_cb is not None and getattr(val_metric_cb, "last_weights", None) is not None:
+        model.set_weights(val_metric_cb.last_weights)
+    model.save(run_dir / "last_model.keras")
     if val_metric_cb is not None and val_metric_cb.last_probabilities is not None:
         val_last_probs = np.asarray(val_metric_cb.last_probabilities)
     else:
@@ -325,7 +329,10 @@ def execute_single_run(
         shutil.copy2(phase_best_ckpt, top_best_ckpt)
         best_model = tf.keras.models.load_model(
             top_best_ckpt,
-            custom_objects={"SparseClassRecall": SparseClassRecall},
+            custom_objects={
+                "SparseClassRecall": SparseClassRecall,
+                "CosineWarmupSchedule": CosineWarmupSchedule,
+            },
         )
     else:
         model.save(top_best_ckpt)
@@ -820,7 +827,7 @@ def _evaluate_suite_on_real_test(suite_spec: dict, suite_dir: Path, val_stage: d
     import tensorflow as tf
     from train import _build_registry
     from src.data.dataset_loader import DatasetLoader, CLASS_ORDER
-    from src.training.trainer import SparseClassRecall
+    from src.training.trainer import SparseClassRecall, CosineWarmupSchedule
     from src.evaluation.metrics import (
         _collect_predictions,
         apply_mel_threshold,
@@ -858,7 +865,11 @@ def _evaluate_suite_on_real_test(suite_spec: dict, suite_dir: Path, val_stage: d
         ckpt_path = run_dir / "best_model.keras"
         tf.keras.backend.clear_session()
         model = tf.keras.models.load_model(
-            ckpt_path, custom_objects={"SparseClassRecall": SparseClassRecall}
+            ckpt_path,
+            custom_objects={
+                "SparseClassRecall": SparseClassRecall,
+                "CosineWarmupSchedule": CosineWarmupSchedule,
+            },
         )
 
         use_tta = bool(op_info.get("tta_improved", False))

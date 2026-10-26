@@ -31,6 +31,7 @@ class ValMacroMetrics(tf.keras.callbacks.Callback):
         self.mel_idx = int(mel_idx) if mel_idx is not None else 4
         self.save_probs_path = Path(save_probs_path) if save_probs_path else None
         self.last_probabilities = None
+        self.last_weights = None
 
     def _ensure_y_val(self):
         if self.y_val is None and self.val_ds is not None:
@@ -41,6 +42,7 @@ class ValMacroMetrics(tf.keras.callbacks.Callback):
         self._ensure_y_val()
         predictions = self.model.predict(self.val_ds, verbose=0)
         self.last_probabilities = predictions
+        self.last_weights = self.model.get_weights()
         labels = np.argmax(predictions, axis=1)
         logs["val_macro_f1"] = float(f1_score(
             self.y_val, labels, average="macro", zero_division=0

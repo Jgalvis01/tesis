@@ -1,103 +1,36 @@
 # Configuración del Proyecto
 
-## Descripción
-Documentación de dependencias, versiones, variables de entorno y configuración necesaria para ejecutar los módulos del proyecto.
+## 1. Entorno Validado de Laboratorio
+- **Hardware:** NVIDIA RTX A4000 (16 GB VRAM).
+- **Sistema Operativo:** Linux.
+- **Python:** `3.12.3` (`training/venv`).
+- **TensorFlow / Keras:** `TensorFlow 2.21.0`, `Keras 3.15.1` con CUDA `12.5.1` y cuDNN `9` instalados en el entorno virtual.
 
-## Elementos
+## 2. Variables de Entorno (`training/.env.example`)
+Permiten sobrescribir las rutas de datos sin modificar los archivos YAML:
 
-### Python
-- Versión requerida: 3.10+
-- Versión validada en el laboratorio: 3.12.3
+| Variable | Descripción | Valor por defecto (relativo a `training/`) |
+|---|---|---|
+| `DATA_DIR` | Directorio de imágenes PNG preprocesadas | `../preprocessing/data/processed/ham10000` |
+| `METADATA_CSV` | Ruta al CSV de metadata de HAM10000 | `../preprocessing/data/raw/ham10000/HAM10000_metadata.csv` |
 
-### TensorFlow
-- Versión mínima declarada: 2.15.0
-- Versión validada en el laboratorio: 2.21.0
-- Formato de modelo: `.keras` (Keras 3)
-- Ubicación: `training/requirements.txt`
+## 3. Archivos de Configuración
 
-### Compatibilidad CUDA / cuDNN
+| Ruta | Propósito |
+|---|---|
+| [`preprocessing/config/pipeline_config.yaml`](../preprocessing/config/pipeline_config.yaml) | Etapas de preprocesamiento (`resize`, `denoise`, `contrast`) |
+| [`training/config/training_config.yaml`](../training/config/training_config.yaml) | Configuración base del módulo de entrenamiento |
+| `training/config/recipes/pretrained_v1.yaml` | Receta oficial (`r3`) para arquitecturas preentrenadas en ImageNet |
+| `training/config/recipes/scratch_v1.yaml` | Receta oficial para `cnn_bilstm` entrenado desde cero |
+| `training/config/suites/main_v1.yaml` | Definición de la suite experimental (5 arquitecturas × semillas 42, 43, 44) |
+| [`docs/resultados/E1B_configs/`](resultados/E1B_configs/) | Configuraciones históricas `r1`–`r6` del diagnóstico de `E1_B` |
 
-| TensorFlow | CUDA | cuDNN | Notas |
-|------------|------|-------|-------|
-| 2.15.x | 12.2 | 8.9 | Compatible con Python según la plataforma |
-| 2.16.x | 12.3 | 8.9 | Keras 3 por defecto |
-| 2.17.x | 12.3 | 9.1 | |
-| 2.21.0 | 12.5.1 vía pip | 9 | Versión validada con Python 3.12 y RTX A4000 |
-
-### Instalación de TensorFlow con GPU
-
-#### Linux / WSL2 (recomendado)
-```bash
-pip install tensorflow[and-cuda]>=2.15.0
-```
-Esto instala CUDA y cuDNN automáticamente vía pip (no requiere instalación manual del sistema).
-En el equipo validado, las bibliotecas instaladas por pip se agregan al
-`LD_LIBRARY_PATH` desde `training/venv/bin/activate`; sin esa ruta TensorFlow
-puede importar correctamente, pero no registrar la GPU.
-
-#### Windows nativo
-TensorFlow con CUDA **no es soportado oficialmente** en Windows nativo desde TF 2.11+. Opciones:
-1. **WSL2 (recomendado):** Instalar Ubuntu en WSL2 y seguir instrucciones de Linux
-2. **DirectML (GPU AMD/Intel/NVIDIA):** `pip install tensorflow-cpu==2.15.0 tensorflow-directml-plugin`
-
-### Variables de entorno
-Definidas en `training/.env.example`. Sobrescriben valores del YAML:
-
-| Variable | Descripción | Ejemplo |
-|----------|-------------|---------|
-| `DATA_DIR` | Directorio de imágenes procesadas | `/data/ham10000/processed` |
-| `AUGMENTED_DIR` | Directorio de imágenes aumentadas | `/data/ham10000/augmented` |
-| `METADATA_CSV` | Ruta al CSV de metadata | `/data/ham10000/HAM10000_metadata.csv` |
-
-### Archivos de configuración
-
-| Archivo | Módulo | Contenido |
-|---------|--------|-----------|
-| `training/config/training_config.yaml` | training | Hiperparámetros, rutas, callbacks, hardware |
-| `preprocessing/config/pipeline_config.yaml` | preprocessing | Etapas de preprocesamiento, augmentación |
-| `training/.env.example` | training | Template de variables de entorno |
-
-### Dependencias por módulo
-
-#### training/requirements.txt
-```
-tensorflow>=2.15.0
-numpy>=1.24.0
-pandas>=2.0.0
-scikit-learn>=1.2.0
-matplotlib>=3.7.0
-seaborn>=0.12.0
-PyYAML>=6.0
-tensorboard>=2.15.0
-```
-
-#### preprocessing/requirements.txt
-```
-numpy>=1.24.0
-opencv-python>=4.7.0
-pandas>=2.0.0
-scikit-learn>=1.2.0
-albumentations>=1.3.0
-PyYAML>=6.0
-joblib>=1.2.0
-pytest>=7.0.0
-```
-
-## Flujos
-
-### Instalación del entorno de entrenamiento (equipo con GPU)
-1. Instalar driver NVIDIA compatible
-2. Crear entorno virtual: `python -m venv venv && source venv/bin/activate`
-3. Instalar dependencias: `pip install -r training/requirements.txt`
-4. (Opcional) Copiar `.env.example` a `.env` y ajustar rutas
-5. Verificar: `python training/scripts/check_env.py`
-
-## Convenciones
-- Configuración centralizada en YAML, overridable por CLI y variables de entorno
-- Un `requirements.txt` por módulo (preprocessing, training)
-- Versiones mínimas en requirements, no pinned exacto (para flexibilidad con CUDA)
+## 4. Notas sobre el Diagnóstico `E1_B`
+- El resultado histórico de test de `E1_B` (`accuracy=0.5947`, `MEL recall=0.8365`) se evaluó con `mel_threshold=0.17` y no es comparable con `argmax` puro; el punto de referencia de validación es `r3` (`pretrained_v1.yaml`).
+- La configuración `r6` (muestreo balanceado) colapsó (`val balanced_acc=0.3357`) y se retiró del código activo.
 
 ## Historial de cambios
-- 2026-10-22: Validado el entorno real con Python 3.12.3, TensorFlow 2.21.0, Keras 3.15.1, CUDA 12.5.1/cuDNN 9 vía pip y RTX A4000. Se documentó la carga persistente de bibliotecas CUDA desde el entorno virtual. Se retiró del Quick Start la suposición de que `python` global y CUDA del sistema bastan para registrar la GPU.
-- 2026-10-21: La configuración usa split agrupado persistido, `use_augmented: false`, pesos `balanced_original` y monitorización `val_macro_f1`; se añadieron los protocolos de evaluación y TTA.
-- 2026-09-29: Creado. Documentación de dependencias, CUDA, variables de entorno y configuración para migración a GPU NVIDIA local.
+- **2026-10-26:** Añadidas las rutas de recetas (`pretrained_v1.yaml`, `scratch_v1.yaml`) y suites (`main_v1.yaml`), eliminadas las referencias activas a variables de aumento offline y documentadas las conclusiones de `E1_B` (`r3` adoptada, `r6` retirada).
+- **2026-10-22:** Validado el entorno con Python 3.12.3, TensorFlow 2.21.0, Keras 3.15.1 y RTX A4000.
+- **2026-10-21:** Añadida configuración de split agrupado persistido y monitoreo por `val_macro_f1`.
+- **2026-09-29:** Creación del documento.

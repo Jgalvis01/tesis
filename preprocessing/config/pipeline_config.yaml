@@ -23,25 +23,6 @@ preprocessing:
     active: false
     method: "otsu"
 
-augmentation:
-  active: true  # solo aplica si input_mode=folder y es la partición train
-  n_variants_per_image: 3  # variantes base por imagen (ajustable vía CLI)
-  geometric:
-    rotation_range: [-15, 15]
-    flip_horizontal: true
-    flip_vertical: true
-    translation_fraction: 0.1
-    zoom_range: [0.8, 1.2]
-    shear_range: 0.1
-  photometric:
-    brightness_delta: 0.2
-    contrast_delta: 0.2
-    saturation_delta: 0.1
-    blur_sigma_limit: [0.1, 1.0]
-  class_balance:
-    active: true
-    strategy: "oversample"
-
 output:
   format: "png"
   generate_manifest: true

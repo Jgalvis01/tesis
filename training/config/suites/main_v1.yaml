@@ -1,0 +1,10 @@
+suite: main_v1
+protocol: grouped
+seeds: [42, 43, 44]
+order: seed_major
+runs:
+  - {arch: densenet121,        recipe: pretrained_v1}
+  - {arch: resnet50,           recipe: pretrained_v1}
+  - {arch: mobilenetv3,        recipe: pretrained_v1}
+  - {arch: densenet121_bilstm, recipe: pretrained_v1}
+  - {arch: cnn_bilstm,         recipe: scratch_v1}

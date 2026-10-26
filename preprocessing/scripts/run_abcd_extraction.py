@@ -1,4 +1,12 @@
-"""Extract ABCD features from a directory of preprocessed images."""
+"""
+Extrae descriptores clínicos ABCD a partir de un directorio de imágenes PNG preprocesadas.
+
+Diferencia respecto a training/scripts/prepare_abcd.py:
+- `preprocessing/scripts/run_abcd_extraction.py` (este script) lee las imágenes PNG de
+  `preprocessing/data/processed/` y escribe una tabla CSV cruda con las características ABCD por `image_id`.
+- `training/scripts/prepare_abcd.py` toma ese CSV y el archivo de split persistido para ajustar y guardar
+  el escalador (`StandardScaler`) exclusivamente sobre la partición `train` (sin fuga hacia `val`/`test`).
+"""
 
 import argparse
 from pathlib import Path

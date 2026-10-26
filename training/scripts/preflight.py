@@ -18,6 +18,7 @@ EXPECTED_PROTOCOLS = {
     "E7_A": "random",
     "E7_A_sin_abcd": "random",
     "E7_A_con_abcd": "random",
+    "suite_main_v1": "grouped",
 }
 
 
@@ -28,7 +29,7 @@ def _resolve(path_text: str, base_dir: Path) -> Path:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Preflight del entrenamiento")
-    parser.add_argument("--experiment", required=True, choices=sorted(EXPECTED_PROTOCOLS))
+    parser.add_argument("--experiment", default="E1_B", choices=sorted(EXPECTED_PROTOCOLS))
     parser.add_argument("--config", default="config/training_config.yaml")
     parser.add_argument("--skip-tests", action="store_true")
     args = parser.parse_args()
@@ -59,8 +60,9 @@ def main() -> int:
         print(f"split_hash={hashlib.sha256(split_csv.read_bytes()).hexdigest()[:16]}")
         print(f"conteos={frame.groupby('split').size().to_dict()}")
 
-    if config.get("use_augmented", False):
-        errors.append("use_augmented debe ser false")
+    data_dir = _resolve(config.get("data_dir", ""), training_dir)
+    if "processed" not in {p.lower() for p in data_dir.parts}:
+        errors.append(f"data_dir debe apuntar a processed/: {data_dir}")
 
     env_check = subprocess.run(
         [sys.executable, "scripts/check_env.py"],
@@ -77,17 +79,9 @@ def main() -> int:
             if not path.is_file():
                 errors.append(f"no existe clinical_features.{key}: {path}")
 
-    if config.get("roi_crop", False):
-        roi_dir = _resolve(
-            config.get("roi_dir", "../preprocessing/data/processed_roi"),
-            training_dir,
-        )
-        if not roi_dir.is_dir():
-            errors.append(f"no existe el directorio ROI: {roi_dir}")
-
     if not args.skip_tests:
         result = subprocess.run(
-            [sys.executable, "-m", "pytest", "tests", "-q"],
+            [sys.executable, "-m", "pytest", "tests", "-m", "not slow", "-q"],
             cwd=training_dir,
             check=False,
         )

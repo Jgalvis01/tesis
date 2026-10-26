@@ -1,71 +1,38 @@
 # Documentación: Aumento de Datos (Data Augmentation)
 
-## 1. Introducción y Justificación Teórica
-El aumento de datos es esencial para prevenir el sobreajuste (*overfitting*) en las Redes Neuronales Convolucionales (CNNs), especialmente en el ámbito médico donde los datasets suelen ser limitados o presentar un alto desbalance de clases (como es el caso de HAM10000, dominado por nevos melanocíticos). El objetivo es generar variantes artificiales pero clínicamente plausibles de cada imagen, forzando al modelo a aprender características invariantes a la orientación, iluminación y escala.
+## 1. Introducción y Justificación
+El aumento de datos previene el sobreajuste (*overfitting*) en redes convolucionales e híbridas sobre datasets dermatoscópicos desbalanceados como HAM10000. El objetivo es generar variaciones geométricas y fotométricas clínicamente plausibles en cada época de entrenamiento sin alterar la semántica diagnóstica de la lesión.
 
-Las configuraciones empleadas en este proyecto se derivan del análisis estadístico de los parámetros más exitosos reportados en la literatura (ej. el framework *GSARC*, *MedFusionNet*).
+## 2. Estrategia Oficial: Aumento Online en `tf.data`
+El entrenamiento utiliza exclusivamente las imágenes originales preprocesadas de `preprocessing/data/processed/ham10000/`. El motor histórico de aumento offline con Albumentations fue retirado a [`../archive/legacy_offline_augmentation/`](../archive/legacy_offline_augmentation/).
 
-## 2. Transformaciones Geométricas
-Las transformaciones geométricas simulan las diferentes formas en las que el dermatólogo o el dispositivo pueden capturar la lesión en el mundo real.
+Orden exacto del pipeline en `DatasetLoader` (`training/src/data/dataset_loader.py`):
+```text
+cache → shuffle (solo train) → batch → aumento (solo train) → float32 → preprocess_fn → sample_weight (solo train) → prefetch(2)
+```
 
-### 2.1 Rotación y Flips
-- **Rotación Aleatoria (`[-15°, 15°]`):** Las lesiones en la piel no tienen una orientación fija; por lo tanto, el modelo debe ser invariante a la rotación. Un límite de 15° evita recortar esquinas excesivas de la imagen durante la rotación.
-- **Flips Horizontales y Verticales (`p=0.5`):** Dada la simetría intrínseca de la piel, invertir horizontal o verticalmente la imagen con un 50% de probabilidad duplica efectivamente las variaciones de perspectiva sin alterar la semántica de la lesión.
+Las particiones de validación (`val`) y prueba (`test`) no reciben aumento de datos y son estrictamente determinísticas entre pasadas.
 
-### 2.2 Zoom y Traslación (A.Affine)
-- **Zoom (`[0.8, 1.2]`):** Simula diferentes distancias focales o acercamientos del dermatoscopio a la piel. Es crítico para que el modelo aprenda a identificar estructuras sin depender del tamaño absoluto de la lesión en los píxeles.
-- **Traslación (`10%`):** Desplaza ligeramente la lesión del centro matemático de la imagen. Muchos datasets médicos tienen un sesgo central (la lesión siempre está perfectamente centrada); la traslación rompe este sesgo.
+## 3. Transformaciones Aplicadas en Entrenamiento
 
-## 3. Transformaciones Fotométricas
-Las transformaciones fotométricas simulan las diferencias de hardware entre los dermatoscopios, diferentes configuraciones de luz polarizada/no polarizada, y el tono de piel del paciente.
-
-### 3.1 Brillo y Contraste (`A.RandomBrightnessContrast`)
-- **Parámetros:** Límite de `±0.2` (20% de variación) con probabilidad del 50%.
-- **Justificación:** Variar el brillo simula la intensidad de la iluminación LED del dermatoscopio. Variar el contraste ayuda a que la red no dependa exclusivamente de bordes muy marcados.
-
-### 3.2 Desenfoque Gaussiano (`A.GaussianBlur`)
-- **Parámetros:** Sigma de `[0.1, 1.0]`, probabilidad del 30%.
-- **Justificación:** Aproximadamente el 40% de la literatura recomienda este paso. Introduce un suavizado leve que previene que la red neuronal sobreajuste (*overfit*) sobre el ruido intrínseco del sensor de la cámara o microtexturas irrelevantes, forzándola a concentrarse en patrones macroscópicos.
-
-### 3.3 Saturación (Color Jitter)
-- **Parámetros:** Desplazamiento de saturación (`sat_shift_limit: 15`).
-- **Control de Hue (`hue_shift_limit: 0`):** En la dermatoscopia, el matiz del color (*Hue*) está directamente ligado a la patología (ej. pigmento azul/gris, redes marrones oscuras). Alterar el *hue* aleatoriamente puede cambiar semánticamente una lesión (ej. volver artificialmente azulada una lesión inofensiva). Por ello, el *hue* se mantiene intacto, limitando las alteraciones únicamente a la *saturación* del color real.
-
-## 4. Estrategia de Balance de Clases
-La aumentación fotométrica y geométrica se combina con una estrategia de `oversample` (sobremuestreo) descrita en la configuración `pipeline_config.yaml`. Esto significa que el generador de datos aplica estas transformaciones aleatorias más veces a las imágenes de las clases minoritarias (ej. Dermatofibroma `df`), logrando así un equilibrio estadístico en la distribución que "ve" el modelo durante el entrenamiento.
-
-## 5. Augmentación Online (v3, 2026-10-21) — Estrategia oficial durante Entrenamiento
-
-### 5.1 Imágenes originales + online
-El entrenamiento usa únicamente las imágenes originales de `data/processed/`:
-
-| Tipo | Dónde ocurre | Herramienta | Cuándo |
+| Transformación | Parámetro | Implementación | Justificación Clínica |
 |---|---|---|---|
-| **Online** | GPU (durante entrenamiento) | `tf.image`/capas Keras | En cada época, en tiempo real |
+| Flip horizontal | `p = 0.5` | `tf.image.random_flip_left_right` | Invariancia a lateralidad |
+| Flip vertical | `p = 0.5` | `tf.image.random_flip_up_down` | Invariancia a orientación vertical |
+| Rotación continua | `±20°` (`fill_mode="reflect"`) | Transformación afín / Keras | Invariancia angular sin bordes negros artificiales |
+| Zoom | `±10%` (`fill_mode="reflect"`) | Recorte/escala con reflexión | Simula variaciones de distancia del dermatoscopio |
+| Brillo | `±0.15` (escala `[0, 255]`) | `tf.image.random_brightness` | Variación de intensidad LED del dermatoscopio |
+| Contraste | `[0.85, 1.15]` (`±0.15`) | `tf.image.random_contrast` | Variación en prominencia de estructuras pigmentadas |
+| Tono (*Hue*) | **Desactivado (`0`)** | No se aplica | El matiz (azul-gris, marrón, rojizo) es señal diagnóstica crítica |
 
-El flujo es:
-1. `DatasetLoader` carga y cachea las imágenes originales.
-2. El pipeline aplica flips, rotación, zoom, brillo y contraste online únicamente en train.
+## 4. Compensación del Desbalance de Clases
+En lugar de sobremuestrear imágenes en disco o usar muestreo balanceado por lotes, el desbalance se compensa mediante pesos por muestra (`sample_weight`) en modo `sqrt_balanced`:
+$$w_c = \sqrt{\frac{N}{C \cdot N_c}}$$
+Sobre la partición `train` del split agrupado (`ham10000_grouped_seed42.csv`), los pesos resultantes son:
+`nv: 0.46, mel: 1.13, bkl: 1.14, bcc: 1.67, akiec: 2.09, vasc: 3.17, df: 3.53`.
 
-Las particiones de validación y test no reciben aumento. `data/augmented/` no se consume para evitar fugas y sobremuestreo doble.
-
-### 5.2 Transformaciones Online
-Se implementan en `dataset_loader._augment_online()` usando exclusivamente `tf.image` (sin Albumentations) para compatibilidad con el pipeline `tf.data` en GPU de Colab:
-
-| Transformación | Parámetro | Justificación Clínica |
-|---|---|---|
-| Flip horizontal | p=0.5 | Lesiones sin orientación fija |
-| Flip vertical | p=0.5 | Mayor variedad de perspectiva |
-| Rotación 90° | 0–3 veces (p~0.75) | Invariancia a orientación cardinal |
-| Brillo | ±0.15 | Variación de iluminación LED |
-| Contraste | ±0.15 | Bordes de distinta prominencia |
-| Zoom (recorte+resize) | 80–100% del tamaño | Distancia del dermatoscopio |
-
-**Limitaciones intencionales:** No se modifica el *hue* (el matiz está ligado a la patología) ni se aplican shears grandes que deformen la geometría de la lesión.
+> **Nota sobre muestreo balanceado (`r6`):** Durante el diagnóstico de `E1_B`, la corrida `r6` probó muestreo balanceado (`sample_from_datasets`) sin pesos de clase y **colapsó** (`val accuracy=0.6765`, `val balanced_acc=0.3357`, `val Macro-F1=0.2873`), por lo que fue eliminada del código activo.
 
 ## Historial de cambios
-
-- 2026-10-22: Confirmado en la ejecución E1_B que `data/augmented/` no se
-  consume. Las imágenes procesadas originales se usan como fuente y la
-  augmentación ocurre online únicamente en train. La augmentación offline se
-  conserva solo como artefacto histórico.
+- **2026-10-26:** Estandarizado el orden del pipeline `cache → shuffle → batch → aumento → float32 → preprocess_fn → sample_weight` con rotación continua `±20°` y zoom `±10%` (`fill_mode="reflect"`), archivando `preprocessing/src/augmentation/` en `archive/legacy_offline_augmentation/`. Documentado el colapso y retiro de `r6` (muestreo balanceado).
+- **2026-10-22:** Confirmado en E1_B que el flujo oficial solo consume imágenes originales procesadas con aumento online en `train`.

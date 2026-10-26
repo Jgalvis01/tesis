@@ -1,61 +1,42 @@
-# Tesis — Clasificación de Lesiones Cutáneas con Deep Learning
+# Tesis — Clasificación de Lesiones Cutáneas con Deep Learning (HAM10000)
 
-Clasificación automatizada de 7 tipos de lesiones cutáneas (incluyendo melanoma) usando redes neuronales convolucionales preentrenadas sobre el dataset HAM10000.
+Clasificación multiclase de 7 tipos de lesiones dermatoscópicas sobre el dataset HAM10000 empleando 5 arquitecturas (`densenet121`, `resnet50`, `mobilenetv3`, `densenet121_bilstm`, `cnn_bilstm`).
 
 ## Módulos
 
-| Módulo | Descripción | Documentación |
-|--------|-------------|---------------|
-| [preprocessing/](preprocessing/) | Pipeline de preprocesamiento de imágenes (resize, denoise y CLAHE) | [README](preprocessing/README.md) |
-| [training/](training/) | Entrenamiento, evaluación y exportación de modelos CNN | [README](training/README.md) |
+| Módulo | Descripción | Guía de comandos |
+|---|---|---|
+| [`preprocessing/`](preprocessing/README.md) | Ingesta, curación y preprocesamiento de imágenes (224×224, denoise, CLAHE) | [`preprocessing/README.md`](preprocessing/README.md) |
+| [`training/`](training/README.md) | Entrenamiento, suite multi-semilla (`main_v1`), evaluación y exportación | [`training/README.md`](training/README.md) |
 
-## Documentación
+## Documentación Técnica (`docs/`)
 
-| Archivo | Contenido |
-|---------|-----------|
-| [docs/arquitectura.md](docs/arquitectura.md) | Estructura del proyecto, patrones y decisiones técnicas |
-| [docs/configuracion.md](docs/configuracion.md) | Dependencias, CUDA, variables de entorno |
-| [docs/training.md](docs/training.md) | Flujos de entrenamiento, evaluación, exportación |
-| [docs/01_preprocessing.md](docs/01_preprocessing.md) | Pipeline de preprocesamiento paso a paso |
-| [docs/02_augmentation.md](docs/02_augmentation.md) | Estrategia de augmentación online y artefactos offline históricos |
-| [docs/03_model_architecture_and_training.md](docs/03_model_architecture_and_training.md) | Arquitectura de modelos y flujo de transfer learning |
-| [training/GUIA_FLUJO_ENTRENAMIENTO.md](training/GUIA_FLUJO_ENTRENAMIENTO.md) | Guía paso a paso para ejecutar el entrenamiento E1–E7 |
+| Documento | Contenido |
+|---|---|
+| [`docs/arquitectura.md`](docs/arquitectura.md) | Arquitectura extremo a extremo, contratos entre módulos y estructura |
+| [`docs/configuracion.md`](docs/configuracion.md) | Entorno GPU, versiones validadas, variables de entorno y dependencias |
+| [`docs/training.md`](docs/training.md) | Diseño del módulo de entrenamiento, callbacks, pérdidas y métricas |
+| [`docs/guia_flujo_entrenamiento.md`](docs/guia_flujo_entrenamiento.md) | Guía operativa vigente para las Fases C, D y E (`run_suite.py`) |
+| [`docs/01_preprocessing.md`](docs/01_preprocessing.md) | Fundamentos del pipeline de preprocesamiento |
+| [`docs/02_augmentation.md`](docs/02_augmentation.md) | Estrategia de aumento de datos online en `tf.data` |
+| [`docs/03_model_architecture_and_training.md`](docs/03_model_architecture_and_training.md) | Arquitecturas de modelos, recetas `pretrained_v1` y `scratch_v1` |
+| [`docs/resultados/E1B_diagnostico.md`](docs/resultados/E1B_diagnostico.md) | Diagnóstico consolidado de `E1_B` (D1–D9) y ablación `r1`–`r6` |
 
-## Quick Start (entrenamiento con GPU NVIDIA)
+## Inicio Rápido
 
 ```bash
-cd tesis
-python3 -m venv training/venv
+# 1. Activar entorno virtual validado (Python 3.12, TF 2.21, CUDA 12.5)
 source training/venv/bin/activate
-python -m pip install "tensorflow[and-cuda]>=2.15.0"
-python -m pip install -r training/requirements.txt
-python -m pip install -r preprocessing/requirements.txt
+
+# 2. Verificar entorno y preflight
 cd training
 python scripts/check_env.py
-python train.py --architecture densenet121 --protocol grouped
+python scripts/preflight.py --experiment E1_B --skip-tests
+
+# 3. Ejecutar pruebas unitarias y smoke test
+pytest -m "not slow"
+python scripts/smoke.py
+
+# 4. Ejecutar suite experimental principal (3 semillas × 5 arquitecturas, solo validación)
+python scripts/run_suite.py --suite main_v1 --dry-run
 ```
-
-Ver [training/README.md](training/README.md) para opciones completas.
-
-## Estado de la ejecución validada
-
-El 22 de octubre de 2026 se ejecutó el flujo sobre HAM10000:
-
-- 10.015 imágenes originales procesadas sin errores.
-- Splits agrupado y aleatorio generados con semilla 42.
-- E1_B ejecutado con DenseNet121 y protocolo agrupado por `lesion_id`.
-- GPU validada: NVIDIA RTX A4000 de 16 GB.
-- TensorFlow 2.21.0, Keras 3.15.1 y mixed precision activos.
-- Los tests de `training/tests/` pasaron: 4 tests.
-- El resultado histórico de E1_B (accuracy 0.5947, Macro-F1 0.5149) queda
-  marcado como evaluación con postprocesado no definido/umbral MEL aplicado;
-  no es una medición argmax pura comparable. El diagnóstico v1.3 tampoco
-  encontró una configuración que pase el gate en validation.
-
-El resultado completo está en
-`training/experiments/densenet121_20261022_170402/`. No se iniciaron E2–E7
-porque la guía exige diagnosticar primero el fallo del gate.
-
-La estrategia oficial dejó de consumir `data/augmented/`: el entrenamiento usa
-las imágenes originales de `data/processed/` y aumenta online únicamente el
-conjunto de entrenamiento.

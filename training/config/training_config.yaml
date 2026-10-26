@@ -8,13 +8,9 @@ dataset: "ham10000"
 data_mode: "auto"
 
 # Rutas de datos (relativas al directorio training/)
-# Para el equipo con GPU: ajustar según dónde se coloque el dataset.
-# Se pueden sobrescribir con variables de entorno:
-#   DATA_DIR, AUGMENTED_DIR, METADATA_CSV
+# Se pueden sobrescribir con variables de entorno: DATA_DIR, METADATA_CSV
 data_dir: "../preprocessing/data/processed/ham10000"
-augmented_dir: "../preprocessing/data/augmented/ham10000/train"
 metadata_csv: "../preprocessing/data/raw/ham10000/HAM10000_metadata.csv"
-use_augmented: false
 cache_in_memory: true
 
 # ── Modelo ──────────────────────────────────────────────────
@@ -26,11 +22,10 @@ clinical_features:
   csv: "features/abcd_features.csv"
   scaler: "features/abcd_scaler_seed42.joblib"
 loss: sparse_categorical_crossentropy
-focal_gamma: 2.0
 
-# ── Transfer Learning ──────────────────────────────────────
+# ── Transfer Learning (Receta pretrained_v1 / r3 por defecto) ─
 phase1:
-  learning_rate: 1.0e-3
+  learning_rate: 3.0e-4
   patience: 5
   epochs: 15
   rlr_patience: 6
@@ -38,24 +33,35 @@ phase1:
 
 scratch:
   learning_rate: 1.0e-3
+  lr_schedule: cosine_warmup
+  lr_start: 1.0e-5
+  lr_peak: 1.0e-3
+  lr_end: 1.0e-5
+  warmup_epochs: 3
   epochs: 100
   patience: 20
+  min_epochs: 30
 
 phase2:
   enabled: true
-  learning_rate: 1.0e-4
+  learning_rate: 5.0e-5
   bn_trainable: false
-  lr_schedule: plateau
-  patience: 12
-  epochs: 60
+  lr_schedule: cosine_warmup
+  lr_start: 1.0e-5
+  lr_peak: 5.0e-5
+  lr_end: 1.0e-6
+  warmup_epochs: 2
+  patience: 15
+  min_epochs: 20
+  epochs: 40
   rlr_patience: 4
   rlr_factor: 0.3
 
 # ── Entrenamiento ──────────────────────────────────────────
-batch_size: 32   # Aumentado de 16→32: mayor estabilidad de BatchNorm y gradientes con class_weights altos
+batch_size: 64
 max_epochs: 100
 class_weights:
-  mode: balanced_original
+  mode: sqrt_balanced
 seed: 42
 
 # ── Split ──────────────────────────────────────────────────
@@ -65,7 +71,6 @@ split:
   seed: 42
   train_size: 0.7
   val_size: 0.15
-  # test_size se calcula como 1 - train_size - val_size = 0.15
 
 augmentation_online:
   flip: horizontal_and_vertical
@@ -73,13 +78,15 @@ augmentation_online:
   zoom: 0.1
   brightness: 0.15
   contrast: 0.15
+  fill_mode: reflect
 
 # ── Callbacks ──────────────────────────────────────────────
 callbacks:
   early_stopping:
     monitor: "val_macro_f1"
-    mode: "max"              # y detiene el entrenamiento prematuramente antes de converger
-    patience: 20
+    mode: "max"
+    patience: 15
+    min_epochs: 20
     min_delta: 0.001
   reduce_lr:
     monitor: "val_macro_f1"
@@ -89,17 +96,12 @@ callbacks:
     min_lr: 1.0e-7
   checkpoint:
     monitor: "val_macro_f1"
-    mode: "max"              # Cambiado de min → max
+    mode: "max"
   csv_logger: true
   tensorboard: true
 
 # ── Hardware ───────────────────────────────────────────────
 mixed_precision: "true"  # auto | true | false
-# Nota: en el equipo con GPU NVIDIA, ajustar batch_size según la VRAM disponible.
-# Referencia:
-#   8 GB VRAM  → batch_size: 16
-#   12 GB VRAM → batch_size: 32
-#   24 GB VRAM → batch_size: 64
 
 # ── Directorios de salida ──────────────────────────────────
-experiments_dir: "experiments"  # Directorio raíz para resultados por corrida
+experiments_dir: "experiments"

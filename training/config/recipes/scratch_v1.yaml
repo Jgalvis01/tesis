@@ -1,0 +1,68 @@
+# Receta scratch_v1 para cnn_bilstm (entrenamiento desde cero en 1 fase)
+# Nota: Se desvía deliberadamente del paper de referencia (que usaba batch_size=32
+# y ReduceLROnPlateau) empleando batch_size=64 y cosine_warmup (1e-5 -> 1e-3 -> 1e-5)
+# para evitar la caída prematura de LR por ruido lote a lote en val_macro_f1.
+recipe_name: scratch_v1
+dataset: ham10000
+data_mode: auto
+data_dir: ../preprocessing/data/processed/ham10000
+metadata_csv: ../preprocessing/data/raw/ham10000/HAM10000_metadata.csv
+cache_in_memory: true
+architecture: cnn_bilstm
+input_shape:
+- 224
+- 224
+- 3
+clinical_features:
+  enabled: false
+  n_clinical: 0
+  csv: features/abcd_features.csv
+  scaler: features/abcd_scaler_seed42.joblib
+loss: sparse_categorical_crossentropy
+scratch:
+  learning_rate: 0.001
+  clipnorm: 1.0
+  lr_schedule: cosine_warmup
+  lr_start: 1.0e-05
+  lr_peak: 0.001
+  lr_end: 1.0e-05
+  warmup_epochs: 3
+  epochs: 100
+  patience: 20
+  min_epochs: 30
+  start_from_epoch: 30
+phase2:
+  enabled: false
+batch_size: 64
+max_epochs: 100
+class_weights:
+  mode: sqrt_balanced
+seed: 42
+split:
+  protocol: grouped
+  csv: splits/ham10000_grouped_seed42.csv
+  seed: 42
+  train_size: 0.7
+  val_size: 0.15
+augmentation_online:
+  flip: horizontal_and_vertical
+  rotation_deg: 20
+  zoom: 0.1
+  brightness: 0.15
+  contrast: 0.15
+  fill_mode: reflect
+callbacks:
+  early_stopping:
+    monitor: val_macro_f1
+    mode: max
+    patience: 20
+    min_delta: 0.001
+    min_epochs: 30
+    start_from_epoch: 30
+  checkpoint:
+    monitor: val_macro_f1
+    mode: max
+  csv_logger: true
+  tensorboard: true
+mixed_precision: 'true'
+experiments_dir: experiments

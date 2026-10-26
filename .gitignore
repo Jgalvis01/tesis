@@ -5,6 +5,7 @@ ENV/
 env/
 **/venv/
 **/.venv/
+*venv*/
 
 # Python Cache & Bytecode
 __pycache__/
@@ -13,77 +14,58 @@ __pycache__/
 *$py.class
 *.so
 .pytest_cache/
+**/.pytest_cache/
 
 # Logs & Temporary Files
 logs/
 **/logs/
 *.log
+suite.log
 
-# Generated and Raw Datasets (Photos / Images)
-**/data/raw/*
-!**/data/raw/.gitkeep
-**/data/processed/*
-!**/data/processed/.gitkeep
-**/data/augmented/*
-!**/data/augmented/.gitkeep
+# Generated and Raw Datasets
+preprocessing/data/*/*
+!preprocessing/data/*/.gitkeep
+**/data/*/*
+!**/data/*/.gitkeep
 
-# All image formats anywhere in data/
-*.png
-*.jpg
-*.jpeg
-*.bmp
-*.tiff
+# Image formats in data
+preprocessing/data/**/*.png
+preprocessing/data/**/*.jpg
+preprocessing/data/**/*.jpeg
+preprocessing/data/**/*.bmp
+preprocessing/data/**/*.tiff
 
 # OS and IDE configuration
 .DS_Store
 Thumbs.db
 .idea/
 .vscode/
+.agents/
 
 # Training Experiments & Model Artifacts
-**/experiments/*/
-!**/experiments/.gitkeep
+training/experiments/**
+!training/experiments/.gitkeep
 *.keras
+*.npy
 *.h5
 *.savedmodel
+*.tflite
 **/tensorboard/
+**/saved_model/
+**/deployment/
 
 # Keep directory structure
 !.gitkeep
 
-# Datasets locales (archivos pesados)
+# Local datasets & archives
 datasets/
 **/datasets/
 *.zip
 
-# Variables de entorno
+# Environment variables
 .env
 **/.env
-
-# Archivos de modelo pesados
-*.tflite
-**/saved_model/
-**/deployment/
 
 # NVIDIA / CUDA cache
 .nv/
 .triton/
-
-*venv*/
-.agents/
-
-# Published training artifacts
-!resultados/
-!resultados/**/
-!resultados/**/*.keras
-!resultados/**/*.csv
-!training/experiments/
-!training/experiments/**/
-!training/experiments/**/*.keras
-!training/experiments/**/*.csv
-!training/experiments/**/*.json
-!training/experiments/**/*.txt
-!training/experiments/**/*.png
-!training/experiments/**/*.md
-!training/experiments/**/tensorboard/
-!training/experiments/**/tensorboard/**/

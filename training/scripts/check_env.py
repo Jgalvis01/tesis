@@ -4,16 +4,6 @@ Verificación del entorno para entrenamiento con GPU NVIDIA.
 Ejecutar en el equipo con GPU antes de entrenar:
     cd training
     python scripts/check_env.py
-
-Verifica:
-  1. Versión de Python (≥3.10)
-  2. TensorFlow instalado y versión
-  3. CUDA y cuDNN detectados
-  4. GPU(s) NVIDIA detectada(s) por TensorFlow
-  5. VRAM disponible
-  6. Existencia del dataset en la ruta configurada
-  7. Existencia de directorios de salida
-  8. Dependencias de requirements.txt instaladas
 """
 
 import sys
@@ -21,7 +11,6 @@ import os
 import importlib
 from pathlib import Path
 
-# Colores para la terminal
 GREEN = '\033[92m'
 RED = '\033[91m'
 YELLOW = '\033[93m'
@@ -49,7 +38,6 @@ def header(msg):
 
 
 def check_python():
-    """Verifica versión de Python."""
     header("1. Python")
     v = sys.version_info
     version_str = f"{v.major}.{v.minor}.{v.micro}"
@@ -63,21 +51,17 @@ def check_python():
 
 
 def check_tensorflow():
-    """Verifica TensorFlow y su versión."""
     header("2. TensorFlow")
     try:
         import tensorflow as tf
         version = tf.__version__
         ok(f"TensorFlow {version}")
-
-        # Verificar si es GPU-compatible
         if hasattr(tf, 'sysconfig'):
             build_info = tf.sysconfig.get_build_info()
             cuda_version = build_info.get('cuda_version', 'N/A')
             cudnn_version = build_info.get('cudnn_version', 'N/A')
             ok(f"Compilado con CUDA: {cuda_version}")
             ok(f"Compilado con cuDNN: {cudnn_version}")
-
         return True, tf
     except ImportError:
         fail("TensorFlow NO instalado. Ejecuta: pip install tensorflow[and-cuda]")
@@ -88,9 +72,7 @@ def check_tensorflow():
 
 
 def check_gpu(tf):
-    """Verifica GPU(s) detectada(s)."""
     header("3. GPU NVIDIA")
-
     if tf is None:
         fail("TensorFlow no disponible — no se puede verificar GPU")
         return False
@@ -104,17 +86,9 @@ def check_gpu(tf):
             compute_cap = details.get('compute_capability', 'N/A')
             ok(f"  [{i}] {name} (Compute Capability: {compute_cap})")
     else:
-        fail(
-            "No se detectó GPU.\n"
-            "    Posibles causas:\n"
-            "    - CUDA/cuDNN no instalado o versión incompatible\n"
-            "    - Driver NVIDIA desactualizado\n"
-            "    - TensorFlow instalado sin soporte GPU (tensorflow-cpu)\n"
-            "    Verifica con: nvidia-smi"
-        )
+        fail("No se detectó GPU. Verifica LD_LIBRARY_PATH y nvidia-smi.")
         return False
 
-    # VRAM
     try:
         import subprocess
         result = subprocess.run(
@@ -136,22 +110,17 @@ def check_gpu(tf):
 
 
 def check_cuda_system():
-    """Verifica CUDA del sistema."""
     header("4. CUDA / cuDNN del sistema")
-
-    # CUDA
     cuda_home = os.environ.get('CUDA_HOME') or os.environ.get('CUDA_PATH')
     if cuda_home:
         ok(f"CUDA_HOME: {cuda_home}")
     else:
-        warn("CUDA_HOME no está en las variables de entorno")
+        warn("CUDA_HOME no está en las variables de entorno (se usan libs de venv si están en LD_LIBRARY_PATH)")
 
-    # nvidia-smi
     try:
         import subprocess
         result = subprocess.run(
-            ['nvidia-smi', '--query-gpu=driver_version',
-             '--format=csv,noheader'],
+            ['nvidia-smi', '--query-gpu=driver_version', '--format=csv,noheader'],
             capture_output=True, text=True, timeout=10
         )
         if result.returncode == 0:
@@ -166,33 +135,18 @@ def check_cuda_system():
 
 
 def check_dataset(config):
-    """Verifica existencia del dataset."""
     header("5. Dataset")
-
     data_dir = Path(os.environ.get('DATA_DIR', config.get('data_dir', ''))).resolve()
-    augmented_dir = Path(os.environ.get('AUGMENTED_DIR', config.get('augmented_dir', ''))).resolve()
     metadata_csv = Path(os.environ.get('METADATA_CSV', config.get('metadata_csv', ''))).resolve()
 
     if data_dir.exists():
-        # Contar imágenes
         n_images = sum(1 for _ in data_dir.rglob('*.png'))
         if n_images > 0:
             ok(f"data_dir: {data_dir} ({n_images} imágenes)")
         else:
             fail(f"data_dir existe pero no contiene imágenes: {data_dir}")
     else:
-        fail(
-            f"data_dir NO encontrado: {data_dir}\n"
-            f"    Coloca el dataset en esa ruta o ajusta 'data_dir' en\n"
-            f"    config/training_config.yaml o la variable DATA_DIR"
-        )
-
-    if config.get('use_augmented', False):
-        if augmented_dir.exists():
-            n_aug = sum(1 for _ in augmented_dir.rglob('*.png'))
-            ok(f"augmented_dir: {augmented_dir} ({n_aug} imágenes)")
-        else:
-            warn(f"augmented_dir NO encontrado: {augmented_dir} (use_augmented=true)")
+        fail(f"data_dir NO encontrado: {data_dir}")
 
     if metadata_csv.exists():
         ok(f"metadata_csv: {metadata_csv}")
@@ -201,9 +155,7 @@ def check_dataset(config):
 
 
 def check_output_dirs(config):
-    """Verifica directorios de salida."""
     header("6. Directorios de salida")
-
     experiments_dir = Path(config.get('experiments_dir', 'experiments'))
     logs_dir = Path('logs')
 
@@ -213,9 +165,7 @@ def check_output_dirs(config):
 
 
 def check_dependencies():
-    """Verifica dependencias de requirements.txt."""
     header("7. Dependencias")
-
     deps = {
         'numpy': 'numpy',
         'pandas': 'pandas',
@@ -244,12 +194,10 @@ def main():
     print(f"{BOLD}  VERIFICACIÓN DEL ENTORNO DE ENTRENAMIENTO{RESET}")
     print(f"{BOLD}{'='*60}{RESET}")
 
-    # Cambiar al directorio training/
     training_dir = Path(__file__).resolve().parent.parent
     os.chdir(training_dir)
     print(f"  Directorio de trabajo: {training_dir}")
 
-    # Cargar config
     config = {}
     config_path = training_dir / 'config' / 'training_config.yaml'
     if config_path.exists():
@@ -263,7 +211,6 @@ def main():
     else:
         warn(f"Config no encontrado: {config_path}")
 
-    # Ejecutar verificaciones
     py_ok = check_python()
     tf_ok, tf = check_tensorflow()
     gpu_ok = check_gpu(tf)
@@ -272,23 +219,17 @@ def main():
     check_output_dirs(config)
     deps_ok = check_dependencies()
 
-    # Resumen
     print(f"\n{BOLD}{'='*60}{RESET}")
     print(f"{BOLD}  RESUMEN{RESET}")
     print(f"{BOLD}{'='*60}{RESET}")
 
     all_critical = py_ok and tf_ok and gpu_ok
     if all_critical and deps_ok:
-        print(f"\n  {GREEN}{BOLD}✓ Entorno listo para entrenar.{RESET}")
-        print(f"\n  Siguiente paso:")
-        print(f"    cd {training_dir}")
-        print(f"    python train.py --architecture densenet121\n")
+        print(f"\n  {GREEN}{BOLD}✓ Entorno listo para entrenar.{RESET}\n")
     elif all_critical:
-        print(f"\n  {YELLOW}{BOLD}⚠ GPU detectada pero faltan algunas dependencias.{RESET}")
-        print(f"    pip install -r requirements.txt\n")
+        print(f"\n  {YELLOW}{BOLD}⚠ GPU detectada pero faltan algunas dependencias.{RESET}\n")
     else:
-        print(f"\n  {RED}{BOLD}✗ El entorno NO está listo para entrenar con GPU.{RESET}")
-        print(f"    Revisa los errores anteriores.\n")
+        print(f"\n  {RED}{BOLD}✗ El entorno NO está listo para entrenar con GPU.{RESET}\n")
 
     sys.exit(0 if all_critical else 1)
 

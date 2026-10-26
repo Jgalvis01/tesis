@@ -1,4 +1,13 @@
-"""Fit the ABCD scaler exclusively on the persisted train partition."""
+"""
+Ajusta (fit) y guarda el escalador de características ABCD exclusivamente sobre la partición train.
+
+Diferencia respecto a preprocessing/scripts/run_abcd_extraction.py:
+- `preprocessing/scripts/run_abcd_extraction.py` calcula los descriptores geométricos/colorimétricos
+  ABCD a partir de las imágenes PNG preprocesadas y genera un archivo CSV de características.
+- `training/scripts/prepare_abcd.py` (este script) consume dicho CSV junto con el split persistido
+  (`splits/ham10000_*_seed*.csv`), filtra únicamente las filas de `split == "train"` para evitar fuga
+  de datos, ajusta el `StandardScaler` (`abcd_scaler.py`) y serializa los estadísticos para entrenamiento.
+"""
 
 import argparse
 from pathlib import Path

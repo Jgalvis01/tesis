@@ -8,3 +8,4 @@ runs:
   - {arch: mobilenetv3,        recipe: pretrained_v1}
   - {arch: densenet121_bilstm, recipe: pretrained_v1}
   - {arch: cnn_bilstm,         recipe: scratch_v1}
+

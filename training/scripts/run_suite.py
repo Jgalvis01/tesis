@@ -172,7 +172,6 @@ def execute_single_run(
     from src.training.trainer import (
         Trainer,
         SparseClassRecall,
-        CosineWarmupSchedule,
         count_trainable_params,
         count_total_params,
     )
@@ -329,10 +328,7 @@ def execute_single_run(
         shutil.copy2(phase_best_ckpt, top_best_ckpt)
         best_model = tf.keras.models.load_model(
             top_best_ckpt,
-            custom_objects={
-                "SparseClassRecall": SparseClassRecall,
-                "CosineWarmupSchedule": CosineWarmupSchedule,
-            },
+            custom_objects={"SparseClassRecall": SparseClassRecall},
         )
     else:
         model.save(top_best_ckpt)
@@ -827,7 +823,7 @@ def _evaluate_suite_on_real_test(suite_spec: dict, suite_dir: Path, val_stage: d
     import tensorflow as tf
     from train import _build_registry
     from src.data.dataset_loader import DatasetLoader, CLASS_ORDER
-    from src.training.trainer import SparseClassRecall, CosineWarmupSchedule
+    from src.training.trainer import SparseClassRecall
     from src.evaluation.metrics import (
         _collect_predictions,
         apply_mel_threshold,
@@ -865,11 +861,7 @@ def _evaluate_suite_on_real_test(suite_spec: dict, suite_dir: Path, val_stage: d
         ckpt_path = run_dir / "best_model.keras"
         tf.keras.backend.clear_session()
         model = tf.keras.models.load_model(
-            ckpt_path,
-            custom_objects={
-                "SparseClassRecall": SparseClassRecall,
-                "CosineWarmupSchedule": CosineWarmupSchedule,
-            },
+            ckpt_path, custom_objects={"SparseClassRecall": SparseClassRecall}
         )
 
         use_tta = bool(op_info.get("tta_improved", False))

@@ -10,10 +10,14 @@ Pruebas en CPU para la Fase E y su Preregistro (`test_phase_e.py`, probabilidade
    modelos finales `last_model.keras`, sin TTA) y candidatos secundarios.
 4. Orden estricto validación-antes-de-test: `phase_e/preregistro.json` se escribe en disco
    ANTES de invocar al evaluador de test (antes de abrir cualquier dato de test), y evaluación
-   con bootstrap de 1000 muestras sobre arreglos sintéticos de test.
+   con bootstrap de 1000 muestras sobre arreglos sintéticos de test. El umbral se calcula con val
+   re-predicho (`phase_e/val_repredicted/`) y se registra la referencia con `val_last_probs.npy`.
+5. `--phase-e --dry-run` (`print_phase_e_dry_run`) no crea ni modifica archivos y no abre ningún `test_*`.
 """
 
+import io
 import json
+import builtins
 import subprocess
 from pathlib import Path
 import numpy as np
@@ -25,7 +29,9 @@ from scripts.run_suite import (
     evaluate_candidates_on_test_arrays,
     verify_phase_e_guards,
     run_phase_e,
+    print_phase_e_dry_run,
 )
+import scripts.run_suite as run_suite_mod
 
 
 SUITE_SPEC = {
@@ -199,6 +205,13 @@ def test_phase_e_preregistro_before_test_and_ens9_composition(tmp_path):
 
     call_log = []
 
+    def _fake_val_predict(run):
+        # Simula la re-predicción de val con ruido de float16 sobre val_last_probs.npy
+        noise = np.random.default_rng(run["seed"]).uniform(0.0, 1e-3, size=run["val_probs_saved"].shape)
+        probs = run["val_probs_saved"] + noise
+        call_log.append("val_repredicted")
+        return run["val_labels"], probs / probs.sum(axis=1, keepdims=True)
+
     def _mock_test_evaluator(spec, s_dir, preregistro):
         # 1. Antes de evaluar test, preregistro.json YA debe existir en disco
         prereg_file = s_dir / "phase_e" / "preregistro.json"
@@ -217,6 +230,18 @@ def test_phase_e_preregistro_before_test_and_ens9_composition(tmp_path):
         assert len(primary["checkpoints"]) == 9
         assert all(ckpt.endswith("last_model.keras") for ckpt in primary["checkpoints"])
         assert len(persisted["secondary_candidates"]["individual_runs"]) == 15
+
+        # 3. Umbral calculado con val re-predicho (guardado antes de test) y referencia con val guardado
+        rep_dir = s_dir / "phase_e" / "val_repredicted"
+        assert len(list(rep_dir.glob("*_val_probs.npy"))) == 15
+        assert (rep_dir / "val_labels.npy").exists()
+        assert persisted["rule"]["threshold_source"] == "val_repredicted"
+        assert primary["threshold_source"] == "val_repredicted"
+        assert primary["saved_val_reference"]["source"] == "val_last_probs.npy"
+        assert "interval" in primary["saved_val_reference"]
+        for cand in persisted["secondary_candidates"]["individual_runs"].values():
+            assert cand["threshold_source"] == "val_repredicted"
+            assert "saved_val_reference" in cand
 
         # Evaluar sobre probabilidades sintéticas de test con evaluate_candidates_on_test_arrays
         y_test = np.repeat(np.arange(7), 10)
@@ -248,8 +273,9 @@ def test_phase_e_preregistro_before_test_and_ens9_composition(tmp_path):
         suite_dir,
         repo_root=repo_dir,
         test_evaluator_fn=_mock_test_evaluator,
+        val_predict_fn=_fake_val_predict,
     )
-    assert call_log == ["test_evaluated"]
+    assert call_log == ["val_repredicted"] * 15 + ["test_evaluated"]
     assert (suite_dir / "phase_e" / "preregistro.json").exists()
     assert (suite_dir / "phase_e" / "TEST_DONE.json").exists()
     assert result["primary_candidate"] == "ENS-9"
@@ -261,6 +287,7 @@ def test_phase_e_preregistro_before_test_and_ens9_composition(tmp_path):
             suite_dir,
             repo_root=repo_dir,
             test_evaluator_fn=_mock_test_evaluator,
+            val_predict_fn=_fake_val_predict,
         )
 
     # Con --force-retest pero sin --retest-reason también debe fallar
@@ -272,6 +299,7 @@ def test_phase_e_preregistro_before_test_and_ens9_composition(tmp_path):
             force_retest=True,
             retest_reason="",
             test_evaluator_fn=_mock_test_evaluator,
+            val_predict_fn=_fake_val_predict,
         )
 
     # Con --force-retest y --retest-reason válido se permite y queda registrado
@@ -282,6 +310,73 @@ def test_phase_e_preregistro_before_test_and_ens9_composition(tmp_path):
         force_retest=True,
         retest_reason="Auditoria de prueba unitaria",
         test_evaluator_fn=_mock_test_evaluator,
+        val_predict_fn=_fake_val_predict,
     )
     assert result_retest["guards"]["force_retest"] is True
     assert result_retest["guards"]["retest_reason"] == "Auditoria de prueba unitaria"
+
+
+def test_phase_e_dry_run_writes_nothing_and_never_opens_test(tmp_path, monkeypatch, capsys):
+    repo_dir = tmp_path / "repo"
+    suite_dir = tmp_path / "suite"
+    _init_temp_git_repo(repo_dir, create_tag=False)
+    _populate_synthetic_suite(suite_dir, n_runs=15)
+    # Señuelos de test: el dry-run no debe abrirlos
+    for item in build_execution_plan(SUITE_SPEC):
+        run_dir = suite_dir / item["arch"] / f"seed{item['seed']}"
+        np.save(run_dir / "test_last_probs.npy", np.zeros((3, 7)))
+        np.save(run_dir / "test_labels.npy", np.zeros(3, dtype=int))
+
+    def _snapshot(root: Path) -> dict:
+        return {
+            str(p.relative_to(root)): (p.stat().st_size, p.stat().st_mtime_ns)
+            for p in root.rglob("*") if ".git" not in p.parts
+        }
+
+    before = _snapshot(tmp_path)
+
+    opened = []
+    real_builtin_open, real_io_open = builtins.open, io.open
+
+    def _recording_open(real):
+        def _open(file, mode="r", *args, **kwargs):
+            opened.append((str(file), mode))
+            return real(file, mode, *args, **kwargs)
+        return _open
+
+    monkeypatch.setattr(builtins, "open", _recording_open(real_builtin_open))
+    monkeypatch.setattr(io, "open", _recording_open(real_io_open))
+
+    def _forbidden(*args, **kwargs):
+        raise AssertionError("El dry-run no debe predecir ni evaluar")
+
+    monkeypatch.setattr(run_suite_mod, "predict_last_model_on_split", _forbidden)
+    monkeypatch.setattr(run_suite_mod, "_evaluate_suite_on_real_test", _forbidden)
+    monkeypatch.setattr(run_suite_mod, "repredict_val_for_phase_e", _forbidden)
+
+    result = print_phase_e_dry_run(SUITE_SPEC, suite_dir, repo_root=repo_dir)
+    monkeypatch.undo()
+    out = capsys.readouterr().out
+
+    # 1. Ningún archivo creado ni modificado (ni phase_e/)
+    assert _snapshot(tmp_path) == before
+    assert not (suite_dir / "phase_e").exists()
+
+    # 2. Ningún test_* abierto y ninguna apertura en modo escritura dentro de tmp_path
+    tmp_opened = [(f, m) for f, m in opened if str(tmp_path) in f]
+    assert not [f for f, _ in tmp_opened if Path(f).name.startswith("test_")]
+    assert not [f for f, m in tmp_opened if any(c in m for c in "wax+")]
+    # Sí leyó val_last_probs.npy (t provisional)
+    assert any(Path(f).name == "val_last_probs.npy" for f, _ in tmp_opened)
+
+    # 3. Contenido impreso
+    assert "NO existe" in out
+    assert "DONE.json                     : 15/15" in out
+    assert "phase_e/TEST_DONE.json        : no existe" in out
+    assert out.count("last_model.keras  existe: sí") == 9
+    assert "TTA           : desactivado" in out
+    assert "PROVISIONAL" in out
+    assert "ens_all_5" in out and "ens_4_pretrained" in out
+    pos = [out.index(s) for s in ("preregistro.json (+", "2. test:", "TEST_DONE.json\n")]
+    assert pos == sorted(pos)
+    assert result["guards"]["tag_exists"] is False

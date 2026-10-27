@@ -15,14 +15,16 @@ Comportamiento (Fase D):
 Comportamiento (Fase E — `--phase-e`):
 1. Verifica guardas: tag git `suite-main-v1-frozen` == `HEAD`, 15 `DONE.json` presentes,
    y ausencia de `phase_e/TEST_DONE.json` (salvo `--force-retest --retest-reason`).
-2. ANTES de abrir `test`, usando solo `val_probs.npy`/`val_labels.npy`:
-   - Calcula el punto de operación de MEL (`t` en [0.05, 0.60] paso 0.01) por modelo.
-   - Evalúa TTA (4 flips) y ensemble (promedio de las 5 arquitecturas por semilla) en val.
-   - Selecciona el modelo ganador por mayor media de `val_macro_f1` de la última época
-     (desempate dentro de 1 std: más simple y rápido).
-   - Persiste `phase_e/mel_operating_point.json`.
-3. Evalúa `test` una sola vez (15 corridas + 3 ensembles), escribe `phase_e/TEST_DONE.json`
-   y actualiza `docs/resultados/suite_main_v1.md`.
+2. ANTES de abrir `test` (`last_model.keras`, sin TTA):
+   - Re-predice val con `predict_last_model_on_split` (misma función que test) y lo guarda en
+     `phase_e/val_repredicted/`.
+   - Construye ENS-9 y los candidatos secundarios y calcula el intervalo y `t` de MEL por la regla
+     del punto medio sobre val re-predicho; registra como referencia el resultado con `val_last_probs.npy`.
+   - Persiste `phase_e/preregistro.json` (y `phase_e/mel_operating_point.json`).
+3. Evalúa `test` una sola vez y escribe `phase_e/TEST_DONE.json`.
+
+`--phase-e --dry-run` imprime guardas, ENS-9, secundarios y el `t` provisional (con `val_last_probs.npy`)
+sin escribir nada ni abrir test.
 """
 
 import os
@@ -640,6 +642,37 @@ def select_winner_architecture(summary_df: pd.DataFrame) -> dict:
     }
 
 
+def inspect_phase_e_guards(
+    suite_spec: dict,
+    suite_dir: Path,
+    repo_root: Path = REPO_ROOT,
+    required_tag: str = "suite-main-v1-frozen",
+) -> dict:
+    """Estado de las 3 guardas de Fase E, sin lanzar excepciones ni escribir nada."""
+    head_commit = _get_git_head(repo_root)
+    tag_commit = _get_tag_commit(required_tag, repo_root)
+    plan = build_execution_plan(suite_spec)
+    missing_done = []
+    for item in plan:
+        run_subdir = item.get("run_subdir", item["arch"])
+        done_path = suite_dir / run_subdir / f"seed{item['seed']}" / "DONE.json"
+        if not done_path.exists():
+            missing_done.append(f"{run_subdir}/seed{item['seed']}")
+    test_done_path = suite_dir / "phase_e" / "TEST_DONE.json"
+    return {
+        "git_head": head_commit,
+        "tag_name": required_tag,
+        "tag_commit": tag_commit,
+        "tag_exists": tag_commit is not None,
+        "tag_points_to_head": tag_commit is not None and tag_commit == head_commit,
+        "n_expected_done": len(plan),
+        "n_done": len(plan) - len(missing_done),
+        "missing_done": missing_done,
+        "test_done_path": test_done_path,
+        "test_done_exists": test_done_path.exists(),
+    }
+
+
 def verify_phase_e_guards(
     suite_spec: dict,
     suite_dir: Path,
@@ -654,8 +687,8 @@ def verify_phase_e_guards(
     2. Existen los 15 `DONE.json`.
     3. No existe `phase_e/TEST_DONE.json` (salvo `--force-retest --retest-reason`).
     """
-    head_commit = _get_git_head(repo_root)
-    tag_commit = _get_tag_commit(required_tag, repo_root)
+    st = inspect_phase_e_guards(suite_spec, suite_dir, repo_root=repo_root, required_tag=required_tag)
+    head_commit, tag_commit = st["git_head"], st["tag_commit"]
     if tag_commit is None:
         raise RuntimeError(
             f"Fase E bloqueada: no existe el tag git '{required_tag}'."
@@ -666,20 +699,14 @@ def verify_phase_e_guards(
             f"no apunta al HEAD actual ({head_commit[:8]})."
         )
 
-    plan = build_execution_plan(suite_spec)
-    missing_done = []
-    for item in plan:
-        run_subdir = item.get("run_subdir", item["arch"])
-        done_path = suite_dir / run_subdir / f"seed{item['seed']}" / "DONE.json"
-        if not done_path.exists():
-            missing_done.append(f"{run_subdir}/seed{item['seed']}")
+    missing_done = st["missing_done"]
     if missing_done:
         raise RuntimeError(
             f"Fase E bloqueada: faltan {len(missing_done)} archivos DONE.json: {missing_done}"
         )
 
-    test_done_path = suite_dir / "phase_e" / "TEST_DONE.json"
-    if test_done_path.exists():
+    test_done_path = st["test_done_path"]
+    if st["test_done_exists"]:
         if not force_retest or not (retest_reason and retest_reason.strip()):
             raise RuntimeError(
                 f"Fase E bloqueada: ya existe {test_done_path}. "
@@ -880,55 +907,68 @@ def _load_last_epoch_val_probs_and_ckpt(run_dir: Path) -> tuple[np.ndarray, str,
     return probs, ckpt_path, done
 
 
-def run_phase_e_validation_stage(
-    suite_spec: dict,
-    suite_dir: Path,
-    eval_tta_fn=None,
+def _collect_phase_e_runs(suite_spec: dict, suite_dir: Path) -> list[dict]:
+    """
+    Resuelve (solo lectura) las corridas candidatas de la Fase E con su receta adoptada, `DONE.json`,
+    `val_last_probs.npy` guardado, `val_labels.npy` y la ruta de `last_model.keras`.
+    """
+    adopted_recipes_cfg = suite_spec.get("adopted_recipes", {})
+    runs = []
+    for item in build_execution_plan(suite_spec):
+        arch = item["arch"]
+        seed = int(item["seed"])
+        adopted_rec = adopted_recipes_cfg.get(arch, item["recipe"])
+        run_dir = _resolve_candidate_run_dir(suite_dir, arch, seed, adopted_recipe=adopted_rec)
+        val_probs, ckpt_path, done = _load_last_epoch_val_probs_and_ckpt(run_dir)
+        runs.append({
+            "arch": arch,
+            "seed": seed,
+            "recipe": adopted_rec,
+            "run_dir": run_dir,
+            "done": done,
+            "checkpoint_path": ckpt_path,
+            "val_probs_saved": val_probs,
+            "val_labels": np.load(run_dir / "val_labels.npy"),
+        })
+    for r in runs[1:]:
+        if not np.array_equal(r["val_labels"], runs[0]["val_labels"]):
+            raise RuntimeError(
+                f"val_labels.npy de {r['arch']}/seed{r['seed']} no coincide con el de "
+                f"{runs[0]['arch']}/seed{runs[0]['seed']}."
+            )
+    return runs
+
+
+def build_phase_e_candidates(
+    runs: list[dict],
+    probs_by_key: dict[str, np.ndarray],
+    seeds: list[int],
 ) -> dict:
     """
-    Preregistro de la Fase E (Adenda v3.1, Parte 2):
-    ANTES de abrir cualquier dato de test, usando únicamente `val_last_probs.npy`
-    y `last_model.keras` (sin TTA):
-    1. Construye el candidato principal `ENS-9` (`{densenet121, mobilenetv3, densenet121_bilstm}` × 3 semillas)
-       con las recetas adoptadas (`pretrained_v1` por defecto).
-    2. Construye los candidatos secundarios:
-       - 15 corridas individuales (`argmax`),
-       - 5 ensembles de 3 semillas por arquitectura,
-       - ensemble de 4 preentrenadas (12 modelos),
-       - ensemble de las 5 arquitecturas (15 modelos).
-    3. Aplica la regla de punto medio del intervalo contiguo del Gate en `0.05..0.60` (paso `0.01`).
-    4. Escribe `phase_e/preregistro.json` (y `phase_e/mel_operating_point.json`).
+    Construye, sin escribir nada, el candidato principal `ENS-9`, los secundarios y los ensembles por
+    semilla aplicando la regla del punto medio sobre `probs_by_key` (`"{arch}/seed{seed}"` -> probs de val):
+    - 15 corridas individuales (`argmax`),
+    - 5 ensembles de 3 semillas por arquitectura,
+    - ensemble de 4 preentrenadas (12 modelos),
+    - ensemble de las 5 arquitecturas (15 modelos).
     """
-    plan = build_execution_plan(suite_spec)
-    seeds = [int(s) for s in suite_spec.get("seeds", [42, 43, 44])]
-    adopted_recipes_cfg = suite_spec.get("adopted_recipes", {})
-
+    val_labels_ref = runs[0]["val_labels"]
     per_run_info = {}
     val_probs_by_arch_seed: dict[str, dict[int, np.ndarray]] = {}
     ckpts_by_arch_seed: dict[str, dict[int, str]] = {}
     recipes_by_arch: dict[str, str] = {}
-    val_labels_ref = None
-    rows_for_winner = []
 
-    for item in plan:
-        arch = item["arch"]
-        seed = int(item["seed"])
-        default_rec = item["recipe"]
-        adopted_rec = adopted_recipes_cfg.get(arch, default_rec)
-        recipes_by_arch[arch] = adopted_rec
-
-        run_dir = _resolve_candidate_run_dir(suite_dir, arch, seed, adopted_recipe=adopted_rec)
-        val_probs, ckpt_path, done = _load_last_epoch_val_probs_and_ckpt(run_dir)
-        val_labels = np.load(run_dir / "val_labels.npy")
-        val_labels_ref = val_labels
-
-        rule_res = compute_mel_threshold_midpoint_rule(val_labels, val_probs, mel_idx=4)
+    for r in runs:
+        arch, seed = r["arch"], r["seed"]
         key = f"{arch}/seed{seed}"
+        val_probs = probs_by_key[key]
+        recipes_by_arch[arch] = r["recipe"]
+        rule_res = compute_mel_threshold_midpoint_rule(val_labels_ref, val_probs, mel_idx=4)
         per_run_info[key] = {
             "arch": arch,
             "seed": seed,
-            "recipe": done.get("recipe", adopted_rec),
-            "checkpoint_path": ckpt_path,
+            "recipe": r["done"].get("recipe", r["recipe"]),
+            "checkpoint_path": r["checkpoint_path"],
             "checkpoint_type": "last_model.keras",
             "tta": False,
             "decision_mode_secondary": "argmax",
@@ -944,15 +984,7 @@ def run_phase_e_validation_stage(
             "sweep_table": rule_res["sweep_table"],
         }
         val_probs_by_arch_seed.setdefault(arch, {})[seed] = val_probs
-        ckpts_by_arch_seed.setdefault(arch, {})[seed] = ckpt_path
-        rows_for_winner.append({
-            "arch": arch,
-            "seed": seed,
-            "last_macro_f1": done["val_last_epoch"]["macro_f1"],
-            "best_macro_f1": done["val_best_ckpt"]["macro_f1"],
-            "total_params": done["total_params"],
-            "sec_per_epoch": done["sec_per_epoch"],
-        })
+        ckpts_by_arch_seed.setdefault(arch, {})[seed] = r["checkpoint_path"]
 
     def _build_ensemble_candidate(name: str, archs: tuple[str, ...]) -> dict:
         avail_archs = [a for a in archs if a in val_probs_by_arch_seed]
@@ -1019,9 +1051,109 @@ def run_phase_e_validation_stage(
             "selected_threshold": r_s["selected_threshold"],
         }
 
-    winner_info = select_winner_architecture(pd.DataFrame(rows_for_winner))
+    return {
+        "primary_candidate": primary_ens9,
+        "individual_runs": per_run_info,
+        "arch_ensembles_3seeds": arch_ensembles_3seeds,
+        "ens_4_pretrained": ens_4_pretrained,
+        "ens_all_5": ens_all_5,
+        "ensembles_val": ensembles_by_seed,
+    }
+
+
+def repredict_val_for_phase_e(
+    runs: list[dict],
+    out_dir: Path,
+    val_predict_fn=None,
+) -> dict[str, np.ndarray]:
+    """
+    Re-predice val para cada corrida con `predict_last_model_on_split` (la misma función que se usa
+    sobre test), verifica que las etiquetas coincidan con `val_labels.npy` y guarda las probabilidades
+    en `out_dir` (`phase_e/val_repredicted/`). `val_predict_fn(run) -> (y_val, probs)` permite inyectar
+    un predictor en pruebas.
+    """
+    if val_predict_fn is None:
+        from train import _build_registry
+        registry = _build_registry()
+
+        def val_predict_fn(r: dict):
+            return predict_last_model_on_split(
+                r["arch"], r["seed"], r["recipe"], r["run_dir"], "val", registry=registry
+            )
+
+    out_dir.mkdir(parents=True, exist_ok=True)
+    probs_by_key = {}
+    for r in runs:
+        y_val, probs = val_predict_fn(r)
+        if not np.array_equal(np.asarray(y_val), r["val_labels"]):
+            raise RuntimeError(
+                f"Las etiquetas de val re-predichas de {r['arch']}/seed{r['seed']} no coinciden con val_labels.npy."
+            )
+        probs = np.asarray(probs)
+        np.save(out_dir / f"{r['arch']}_seed{r['seed']}_val_probs.npy", probs)
+        probs_by_key[f"{r['arch']}/seed{r['seed']}"] = probs
+    np.save(out_dir / "val_labels.npy", runs[0]["val_labels"])
+    return probs_by_key
+
+
+def _attach_saved_val_reference(candidate: dict, saved_candidate: dict) -> None:
+    candidate["threshold_source"] = "val_repredicted"
+    candidate["saved_val_reference"] = {
+        "source": "val_last_probs.npy",
+        "status": saved_candidate.get("status"),
+        "interval": saved_candidate.get("interval"),
+        "selected_threshold": saved_candidate.get("selected_threshold"),
+        "selected_val_metrics": saved_candidate.get("selected_val_metrics", saved_candidate.get("selected")),
+    }
+
+
+def run_phase_e_validation_stage(
+    suite_spec: dict,
+    suite_dir: Path,
+    eval_tta_fn=None,
+    val_predict_fn=None,
+) -> dict:
+    """
+    Preregistro de la Fase E (Adenda v3.1, Parte 2; Adenda v3.4 §4):
+    ANTES de abrir cualquier dato de test, sin TTA y con `last_model.keras`:
+    1. Re-predice val con `predict_last_model_on_split` (la misma función que se usará en test) y guarda
+       las probabilidades en `phase_e/val_repredicted/`.
+    2. Construye `ENS-9` y los candidatos secundarios y aplica la regla del punto medio del intervalo
+       contiguo del Gate en `0.05..0.60` (paso `0.01`) sobre val RE-PREDICHO.
+    3. Registra además, como referencia, el intervalo y `t` calculados con `val_last_probs.npy` guardado.
+    4. Escribe `phase_e/preregistro.json` (y `phase_e/mel_operating_point.json`).
+    """
+    seeds = [int(s) for s in suite_spec.get("seeds", [42, 43, 44])]
+    runs = _collect_phase_e_runs(suite_spec, suite_dir)
     phase_e_dir = suite_dir / "phase_e"
-    phase_e_dir.mkdir(parents=True, exist_ok=True)
+    repredicted_dir = phase_e_dir / "val_repredicted"
+
+    probs_repredicted = repredict_val_for_phase_e(runs, repredicted_dir, val_predict_fn=val_predict_fn)
+    probs_saved = {f"{r['arch']}/seed{r['seed']}": r["val_probs_saved"] for r in runs}
+
+    cands = build_phase_e_candidates(runs, probs_repredicted, seeds)
+    cands_saved = build_phase_e_candidates(runs, probs_saved, seeds)
+
+    _attach_saved_val_reference(cands["primary_candidate"], cands_saved["primary_candidate"])
+    for key in ("ens_4_pretrained", "ens_all_5"):
+        _attach_saved_val_reference(cands[key], cands_saved[key])
+    for group in ("individual_runs", "arch_ensembles_3seeds", "ensembles_val"):
+        for k, cand in cands[group].items():
+            _attach_saved_val_reference(cand, cands_saved[group][k])
+
+    rows_for_winner = [
+        {
+            "arch": r["arch"],
+            "seed": r["seed"],
+            "last_macro_f1": r["done"]["val_last_epoch"]["macro_f1"],
+            "best_macro_f1": r["done"]["val_best_ckpt"]["macro_f1"],
+            "total_params": r["done"]["total_params"],
+            "sec_per_epoch": r["done"]["sec_per_epoch"],
+        }
+        for r in runs
+    ]
+    winner_info = select_winner_architecture(pd.DataFrame(rows_for_winner))
+    per_run_info = cands["individual_runs"]
 
     preregistro_payload = {
         "generated_at": datetime.now().isoformat(),
@@ -1040,22 +1172,30 @@ def run_phase_e_validation_stage(
                 "t = punto medio del intervalo redondeado a 0.01. Si no hay intervalo, usa argmax y marca "
                 "'gate no alcanzado' con la frontera."
             ),
+            "threshold_source": "val_repredicted",
+            "threshold_source_detail": (
+                "La regla usa val re-predicho con predict_last_model_on_split (misma función que test, sin TTA), "
+                "guardado en phase_e/val_repredicted/. El intervalo y t con val_last_probs.npy guardado se "
+                "registran solo como referencia en 'saved_val_reference'."
+            ),
+            "val_repredicted_dir": str(repredicted_dir.resolve()),
         },
-        "primary_candidate": primary_ens9,
+        "primary_candidate": cands["primary_candidate"],
         "secondary_candidates": {
             "individual_runs": {
                 k: {kk: vv for kk, vv in v.items() if kk != "sweep_table"}
                 for k, v in per_run_info.items()
             },
-            "arch_ensembles_3seeds": arch_ensembles_3seeds,
-            "ens_4_pretrained": ens_4_pretrained,
-            "ens_all_5": ens_all_5,
+            "arch_ensembles_3seeds": cands["arch_ensembles_3seeds"],
+            "ens_4_pretrained": cands["ens_4_pretrained"],
+            "ens_all_5": cands["ens_all_5"],
         },
         "winner": winner_info,
         "runs": per_run_info,
-        "ensembles_val": ensembles_by_seed,
+        "ensembles_val": cands["ensembles_val"],
     }
 
+    phase_e_dir.mkdir(parents=True, exist_ok=True)
     (phase_e_dir / "preregistro.json").write_text(
         json.dumps(preregistro_payload, indent=2), encoding="utf-8"
     )
@@ -1287,12 +1427,13 @@ def run_phase_e(
     force_retest: bool = False,
     retest_reason: str | None = None,
     test_evaluator_fn=None,
+    val_predict_fn=None,
 ) -> dict:
     """
-    Ejecuta la Fase E completa respetando el orden estricto (Adenda v3.1, Parte 2):
+    Ejecuta la Fase E completa respetando el orden estricto (Adenda v3.1, Parte 2; Adenda v3.4):
     1. Verificar guardas (`verify_phase_e_guards`).
-    2. Ejecutar etapa de preregistro en validación (`run_phase_e_validation_stage`) y escribir
-       `phase_e/preregistro.json` ANTES de abrir cualquier dato de test.
+    2. Re-predecir val (`phase_e/val_repredicted/`), ejecutar la etapa de preregistro
+       (`run_phase_e_validation_stage`) y escribir `phase_e/preregistro.json` ANTES de abrir test.
     3. Evaluar `test` una sola vez (principal ENS-9 + secundarios, con `last_model.keras`, sin TTA)
        y escribir `phase_e/TEST_DONE.json`.
     """
@@ -1305,7 +1446,7 @@ def run_phase_e(
     )
 
     # Paso 2: Solo validación -> escribe phase_e/preregistro.json ANTES de abrir cualquier dato de test
-    preregistro = run_phase_e_validation_stage(suite_spec, suite_dir)
+    preregistro = run_phase_e_validation_stage(suite_spec, suite_dir, val_predict_fn=val_predict_fn)
     prereg_path = suite_dir / "phase_e" / "preregistro.json"
     if not prereg_path.exists():
         raise RuntimeError("Error interno: no se escribió phase_e/preregistro.json antes de test.")
@@ -1331,12 +1472,59 @@ def run_phase_e(
     return test_done_payload
 
 
-def _evaluate_suite_on_real_test(suite_spec: dict, suite_dir: Path, preregistro: dict) -> dict:
+def _eval_recipe_config(arch: str, seed: int, recipe_name: str) -> dict:
+    config = load_recipe_config(recipe_name)
+    config["architecture"] = arch
+    config["seed"] = seed
+    config["data_dir"] = str((TRAINING_DIR / config["data_dir"]).resolve())
+    config["metadata_csv"] = str((TRAINING_DIR / config["metadata_csv"]).resolve())
+    config["split"]["csv"] = str((TRAINING_DIR / config["split"]["csv"]).resolve())
+    return config
+
+
+def predict_last_model_on_split(
+    arch: str,
+    seed: int,
+    recipe_name: str,
+    run_dir: Path,
+    split: str,
+    registry=None,
+) -> tuple[np.ndarray, np.ndarray]:
+    """
+    Predice `split` ('val' o 'test') con el checkpoint final de una corrida, sin TTA, usando
+    `DatasetLoader` y el `preprocess_fn` de la arquitectura. Es la misma ruta de código que usa
+    la Fase E sobre test, de modo que verificarla en val la valida.
+    """
     import tensorflow as tf
     from train import _build_registry
-    from src.data.dataset_loader import DatasetLoader, CLASS_ORDER
+    from src.data.dataset_loader import DatasetLoader
     from src.training.trainer import SparseClassRecall
-    from src.evaluation.metrics import _collect_predictions, compute_metrics_from_arrays
+    from src.evaluation.metrics import _collect_predictions
+
+    if split not in ("val", "test"):
+        raise ValueError(f"split no soportado: {split}")
+    registry = registry or _build_registry()
+    config = _eval_recipe_config(arch, seed, recipe_name)
+
+    builder = registry.get(arch)
+    loader = DatasetLoader(config, builder.get_preprocess_fn())
+    _, val_ds, test_ds = loader.build()
+
+    last_ckpt = run_dir / "last_model.keras"
+    ckpt_path = last_ckpt if last_ckpt.exists() else (run_dir / "best_model.keras")
+    tf.keras.backend.clear_session()
+    model = tf.keras.models.load_model(
+        ckpt_path, custom_objects={"SparseClassRecall": SparseClassRecall}
+    )
+
+    # Sin TTA en Fase E (Adenda v3.1, Parte 2 §3)
+    return _collect_predictions(model, val_ds if split == "val" else test_ds, tta=False)
+
+
+def _evaluate_suite_on_real_test(suite_spec: dict, suite_dir: Path, preregistro: dict) -> dict:
+    from train import _build_registry
+    from src.data.dataset_loader import CLASS_ORDER
+    from src.evaluation.metrics import compute_metrics_from_arrays
 
     label_map = {cls: idx for idx, cls in enumerate(CLASS_ORDER)}
     mel_idx = label_map["mel"]
@@ -1353,26 +1541,9 @@ def _evaluate_suite_on_real_test(suite_spec: dict, suite_dir: Path, preregistro:
         recipe_name = adopted_recipes_cfg.get(arch, item["recipe"])
         run_dir = _resolve_candidate_run_dir(suite_dir, arch, seed, adopted_recipe=recipe_name)
 
-        config = load_recipe_config(recipe_name)
-        config["architecture"] = arch
-        config["seed"] = seed
-        config["data_dir"] = str((TRAINING_DIR / config["data_dir"]).resolve())
-        config["metadata_csv"] = str((TRAINING_DIR / config["metadata_csv"]).resolve())
-        config["split"]["csv"] = str((TRAINING_DIR / config["split"]["csv"]).resolve())
-
-        builder = registry.get(arch)
-        loader = DatasetLoader(config, builder.get_preprocess_fn())
-        _, _, test_ds = loader.build()
-
-        last_ckpt = run_dir / "last_model.keras"
-        ckpt_path = last_ckpt if last_ckpt.exists() else (run_dir / "best_model.keras")
-        tf.keras.backend.clear_session()
-        model = tf.keras.models.load_model(
-            ckpt_path, custom_objects={"SparseClassRecall": SparseClassRecall}
+        y_test, test_probs = predict_last_model_on_split(
+            arch, seed, recipe_name, run_dir, "test", registry=registry
         )
-
-        # Sin TTA en Fase E (Adenda v3.1, Parte 2 §3)
-        y_test, test_probs = _collect_predictions(model, test_ds, tta=False)
         test_labels_ref = y_test
         np.save(run_dir / "test_last_probs.npy", test_probs)
         np.save(run_dir / "test_probs.npy", test_probs)
@@ -1396,6 +1567,112 @@ def _evaluate_suite_on_real_test(suite_spec: dict, suite_dir: Path, preregistro:
     )
 
 
+def print_phase_e_dry_run(
+    suite_spec: dict,
+    suite_dir: Path,
+    repo_root: Path = REPO_ROOT,
+    required_tag: str = "suite-main-v1-frozen",
+) -> dict:
+    """
+    Dry-run de la Fase E (Adenda v3.4 §5): imprime guardas, composición de ENS-9, candidatos
+    secundarios, política y el intervalo/t PROVISIONAL del principal con `val_last_probs.npy`.
+    No escribe ningún archivo, no carga modelos y no abre datos de test.
+    """
+    seeds = [int(s) for s in suite_spec.get("seeds", [42, 43, 44])]
+    st = inspect_phase_e_guards(suite_spec, suite_dir, repo_root=repo_root, required_tag=required_tag)
+    phase_e_rel = f"experiments/suite_{suite_spec.get('suite', 'main_v1')}/phase_e"
+
+    def _yn(flag: bool) -> str:
+        return "sí" if flag else "no"
+
+    print("=" * 78)
+    print(f"DRY RUN — Fase E — Suite: {suite_spec.get('suite', 'main_v1')}  (no escribe nada, no abre test)")
+    print("=" * 78)
+    print(f"Git HEAD : {st['git_head']}")
+    print("-" * 78)
+    print("[1] Guardas")
+    if st["tag_exists"]:
+        print(f"  Tag '{required_tag}'   : existe -> {st['tag_commit'][:12]} | apunta a HEAD: {_yn(st['tag_points_to_head'])}")
+    else:
+        print(f"  Tag '{required_tag}'   : NO existe")
+    print(f"  DONE.json                     : {st['n_done']}/{st['n_expected_done']}"
+          + (f"  (faltan: {', '.join(st['missing_done'])})" if st["missing_done"] else ""))
+    print(f"  phase_e/TEST_DONE.json        : {'EXISTE' if st['test_done_exists'] else 'no existe'}")
+    blockers = []
+    if not st["tag_points_to_head"]:
+        blockers.append("tag ausente o no apunta a HEAD")
+    if st["missing_done"]:
+        blockers.append("faltan DONE.json")
+    if st["test_done_exists"]:
+        blockers.append("TEST_DONE.json ya existe")
+    print(f"  Fase E real                   : {'BLOQUEADA (' + '; '.join(blockers) + ')' if blockers else 'habilitada'}")
+
+    print("-" * 78)
+    print("[2] Política preregistrada")
+    print("  Checkpoint    : last_model.keras (última época de cada corrida)")
+    print("  TTA           : desactivado")
+    print("  Rejilla de t  : 0.05 .. 0.60, paso 0.01; t = punto medio del intervalo contiguo que cumple el gate")
+    print("  Gate          : accuracy >= 0.80, balanced_acc >= 0.65, macro_f1 >= 0.65, mel_recall >= 0.65")
+    print("  Fuente de t   : val re-predicho con predict_last_model_on_split -> phase_e/val_repredicted/")
+
+    if st["missing_done"]:
+        print("-" * 78)
+        print("[3-5] Omitidos: faltan DONE.json, no se pueden resolver candidatos.")
+        print("=" * 78)
+        return {"guards": st, "primary_provisional": None}
+
+    runs = _collect_phase_e_runs(suite_spec, suite_dir)
+    n_last_probs = sum((r["run_dir"] / "val_last_probs.npy").exists() for r in runs)
+
+    print("-" * 78)
+    print("[3] Candidato principal ENS-9 = {densenet121, mobilenetv3, densenet121_bilstm} x {42, 43, 44}")
+    ens9_runs = [r for a in ENS9_ARCHS for r in runs if r["arch"] == a]
+    for i, r in enumerate(ens9_runs, 1):
+        ckpt = r["run_dir"] / "last_model.keras"
+        try:
+            shown = ckpt.resolve().relative_to(TRAINING_DIR)
+        except ValueError:
+            shown = ckpt
+        print(f"  {i}. {r['arch']:<19} seed{r['seed']}  {r['recipe']:<14} {shown}  existe: {_yn(ckpt.exists())}")
+    print(f"  last_model.keras presentes: {sum((r['run_dir'] / 'last_model.keras').exists() for r in ens9_runs)}/{len(ens9_runs)}")
+
+    print("-" * 78)
+    print("[4] Candidatos secundarios (decisión argmax en individuales; t por punto medio en ensembles)")
+    print(f"  - 15 corridas individuales: {', '.join(sorted({r['arch'] for r in runs}, key=ALL_5_ARCHS.index))} x {seeds}")
+    for a in ALL_5_ARCHS:
+        print(f"  - ens_{a}_3seeds  (3 modelos)")
+    print(f"  - ens_4_pretrained  ({len([r for r in runs if r['arch'] in PRETRAINED_4_ARCHS])} modelos: {', '.join(PRETRAINED_4_ARCHS)})")
+    print(f"  - ens_all_5  ({len(runs)} modelos)")
+
+    print("-" * 78)
+    print("[5] Umbral MEL del principal — PROVISIONAL (val_last_probs.npy guardado)")
+    print(f"  val_last_probs.npy presentes: {n_last_probs}/{len(runs)}")
+    ens9_probs = np.mean([r["val_probs_saved"] for r in ens9_runs], axis=0)
+    ens9_probs = ens9_probs / np.maximum(np.sum(ens9_probs, axis=1, keepdims=True), 1e-12)
+    rule = compute_mel_threshold_midpoint_rule(runs[0]["val_labels"], ens9_probs, mel_idx=4)
+    if rule["gate_passed"]:
+        print(f"  Intervalo     : [{rule['interval'][0]:.2f}, {rule['interval'][1]:.2f}] ({rule['interval_points']} puntos)")
+        print(f"  t provisional : {rule['selected_threshold']:.2f}")
+    else:
+        print("  Intervalo     : ninguno -> gate no alcanzado; decisión argmax")
+    for label, m in (("val en t", rule["selected"]), ("val argmax", rule["argmax"])):
+        print(
+            f"  {label:<13} : acc={m['accuracy']:.4f}  bal_acc={m['balanced_accuracy']:.4f}  "
+            f"macro_f1={m['macro_f1']:.4f}  mel_recall={m['mel_recall']:.4f}  "
+            f"mel_prec={m['mel_precision']:.4f}  mel_spec={m['mel_specificity']:.4f}"
+        )
+    print("  NOTA: provisional. En --phase-e el intervalo y t definitivos se calculan con val re-predicho.")
+
+    print("-" * 78)
+    print("[6] Orden de escritura en --phase-e (ninguno se ejecuta en dry-run)")
+    print(f"  0. {phase_e_rel}/val_repredicted/*.npy   (re-predicción de val; antes de test)")
+    print(f"  1. {phase_e_rel}/preregistro.json (+ mel_operating_point.json)")
+    print(f"  2. test: predicción única de las 15 corridas (test_*.npy/json por corrida) y {phase_e_rel}/ens9_test_*")
+    print(f"  3. {phase_e_rel}/TEST_DONE.json")
+    print("=" * 78)
+    return {"guards": st, "primary_provisional": rule}
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Runner de la suite experimental (Fases D y E)")
     parser.add_argument("--suite", default="main_v1", help="Nombre de la suite en config/suites/")
@@ -1414,7 +1691,10 @@ def main() -> int:
     plan = build_execution_plan(suite_spec)
 
     if args.dry_run:
-        print_dry_run(suite_spec, plan)
+        if args.phase_e:
+            print_phase_e_dry_run(suite_spec, suite_dir, repo_root=REPO_ROOT)
+        else:
+            print_dry_run(suite_spec, plan)
         return 0
 
     if args.report:

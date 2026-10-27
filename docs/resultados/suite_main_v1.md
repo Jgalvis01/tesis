@@ -1,4 +1,50 @@
-# Resultados de la Suite Principal (`suite_main_v1`)
+# Resultados de la Suite `main_v1` — Resumen de Validación (Fase D)
 
-Este archivo es generado y actualizado automáticamente por `python training/scripts/run_suite.py --suite main_v1 --report` (Fase D, validación) y `--phase-e` (Fase E, evaluación final única en test).
+- **Fecha de generación:** 2026-10-26 19:54:09
+- **Commit Git:** `d5a9cad531e0e5ac5ea6a73cc921535d41fba8e1`
+- **Protocolo:** `grouped` (`ham10000_grouped_seed42.csv`)
+- **Corridas completadas:** `15 / 15`
+- **Estado del conjunto de test:** **INTACTO (no evaluado en Fase D)**.
 
+## 1. Métricas en Validación — Última Época (`argmax` puro, media ± std entre semillas)
+
+| Arquitectura | Receta | Parámetros | s/época | Accuracy | Balanced Acc | Macro-F1 | Sens. MEL (`argmax`) | AUC MEL | AUC Macro OvR |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| `densenet121` | `pretrained_v1` | 7,301,703 | 12.0 ± 0.4 | 0.8074 ± 0.0055 | 0.7039 ± 0.0035 | 0.6951 ± 0.0079 | 0.4654 ± 0.0257 | 0.8859 ± 0.0046 | 0.9586 ± 0.0012 |
+| `resnet50` | `pretrained_v1` | 24,114,055 | 11.7 ± 0.2 | 0.8095 ± 0.0048 | 0.6557 ± 0.0103 | 0.6641 ± 0.0095 | 0.4235 ± 0.0264 | 0.8792 ± 0.0050 | 0.9453 ± 0.0012 |
+| `mobilenetv3` | `pretrained_v1` | 3,244,167 | 6.3 ± 0.5 | 0.8176 ± 0.0045 | 0.7146 ± 0.0123 | 0.6972 ± 0.0140 | 0.5073 ± 0.0243 | 0.8890 ± 0.0022 | 0.9542 ± 0.0005 |
+| `densenet121_bilstm` | `pretrained_v1` | 9,301,831 | 34.3 ± 0.0 | 0.8143 ± 0.0018 | 0.6606 ± 0.0103 | 0.6842 ± 0.0098 | 0.4717 ± 0.0051 | 0.8803 ± 0.0026 | 0.9542 ± 0.0008 |
+| `cnn_bilstm` | `scratch_v1` | 2,982,343 | 18.2 ± 0.0 | 0.7405 ± 0.0102 | 0.5710 ± 0.0076 | 0.5643 ± 0.0151 | 0.3732 ± 0.0412 | 0.8559 ± 0.0043 | 0.9236 ± 0.0035 |
+
+## 2. Métricas en Validación — Mejor Checkpoint (`argmax` puro + Gate, media ± std)
+
+| Arquitectura | Accuracy | Balanced Acc | Macro-F1 | Sens. MEL (`argmax`) | Sens. MEL (Pto. Op.) | AUC MEL | AUC Macro OvR | Gate (val) |
+|---|---:|---:|---:|---:|---:|---:|---:|:---:|
+| `densenet121` | 0.8048 ± 0.0101 | 0.7228 ± 0.0122 | 0.7017 ± 0.0044 | 0.5241 ± 0.0283 | 0.5639 ± 0.0752 | 0.8840 ± 0.0075 | 0.9585 ± 0.0017 | **FAIL (0/3)** |
+| `resnet50` | 0.7922 ± 0.0092 | 0.6971 ± 0.0080 | 0.6866 ± 0.0075 | 0.5514 ± 0.1038 | 0.5870 ± 0.0650 | 0.8793 ± 0.0066 | 0.9451 ± 0.0054 | **FAIL (0/3)** |
+| `mobilenetv3` | 0.8195 ± 0.0036 | 0.7313 ± 0.0155 | 0.7094 ± 0.0166 | 0.5283 ± 0.0178 | 0.6352 ± 0.0051 | 0.8908 ± 0.0018 | 0.9548 ± 0.0003 | **FAIL (0/3)** |
+| `densenet121_bilstm` | 0.8162 ± 0.0015 | 0.6737 ± 0.0069 | 0.7009 ± 0.0055 | 0.4822 ± 0.0243 | 0.6352 ± 0.0154 | 0.8821 ± 0.0042 | 0.9542 ± 0.0010 | **FAIL (1/3)** |
+| `cnn_bilstm` | 0.7508 ± 0.0053 | 0.6022 ± 0.0189 | 0.5933 ± 0.0047 | 0.4382 ± 0.0554 | 0.7652 ± 0.1104 | 0.8587 ± 0.0105 | 0.9254 ± 0.0023 | **FAIL (0/3)** |
+
+## 3. Detalle por Semilla (`seed42`, `seed43`, `seed44`)
+
+| Arquitectura | Seed | Últ. Acc | Últ. Bal Acc | Últ. Macro-F1 | Últ. MEL | Mejor Acc | Mejor Bal Acc | Mejor Macro-F1 | Mejor MEL | s/época | Gate |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|:---:|
+| `densenet121` | 42 | 0.8134 | 0.7076 | 0.7048 | 0.4654 | 0.8085 | 0.7125 | 0.7049 | 0.5220 | 12.6 | FAIL |
+| `resnet50` | 42 | 0.8141 | 0.6566 | 0.6592 | 0.3962 | 0.8029 | 0.7009 | 0.6894 | 0.4780 | 12.0 | FAIL |
+| `mobilenetv3` | 42 | 0.8113 | 0.7145 | 0.6884 | 0.4969 | 0.8169 | 0.7372 | 0.6993 | 0.5409 | 7.1 | FAIL |
+| `densenet121_bilstm` | 42 | 0.8169 | 0.6516 | 0.6727 | 0.4654 | 0.8169 | 0.6683 | 0.6931 | 0.5157 | 34.3 | PASS |
+| `cnn_bilstm` | 42 | 0.7268 | 0.5772 | 0.5546 | 0.3208 | 0.7526 | 0.6287 | 0.5941 | 0.3899 | 18.2 | FAIL |
+| `densenet121` | 43 | 0.8085 | 0.7050 | 0.6950 | 0.4340 | 0.8148 | 0.7159 | 0.7048 | 0.4906 | 11.6 | FAIL |
+| `resnet50` | 43 | 0.8113 | 0.6426 | 0.6557 | 0.4151 | 0.7932 | 0.6860 | 0.6763 | 0.4780 | 11.5 | FAIL |
+| `mobilenetv3` | 43 | 0.8218 | 0.7297 | 0.7169 | 0.4843 | 0.8246 | 0.7466 | 0.7328 | 0.5031 | 6.0 | FAIL |
+| `densenet121_bilstm` | 43 | 0.8134 | 0.6750 | 0.6966 | 0.4717 | 0.8141 | 0.6835 | 0.7053 | 0.4717 | 34.3 | FAIL |
+| `cnn_bilstm` | 43 | 0.7435 | 0.5602 | 0.5528 | 0.3774 | 0.7435 | 0.5924 | 0.5871 | 0.5157 | 18.1 | FAIL |
+| `densenet121` | 44 | 0.8001 | 0.6993 | 0.6854 | 0.4969 | 0.7911 | 0.7399 | 0.6955 | 0.5597 | 11.8 | FAIL |
+| `resnet50` | 44 | 0.8029 | 0.6678 | 0.6774 | 0.4591 | 0.7806 | 0.7044 | 0.6941 | 0.6981 | 11.5 | FAIL |
+| `mobilenetv3` | 44 | 0.8197 | 0.6995 | 0.6863 | 0.5409 | 0.8169 | 0.7101 | 0.6961 | 0.5409 | 5.9 | FAIL |
+| `densenet121_bilstm` | 44 | 0.8127 | 0.6553 | 0.6834 | 0.4780 | 0.8176 | 0.6694 | 0.7043 | 0.4591 | 34.3 | FAIL |
+| `cnn_bilstm` | 44 | 0.7512 | 0.5754 | 0.5856 | 0.4214 | 0.7561 | 0.5856 | 0.5987 | 0.4088 | 18.1 | FAIL |
+
+## Historial de cambios
+- **2026-10-26:** Generado reporte de validación de la suite `main_v1` (Fase D).

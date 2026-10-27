@@ -92,25 +92,31 @@ def build_execution_plan(suite_spec: dict) -> list[dict]:
     order = suite_spec.get("order", "seed_major")
     protocol = suite_spec.get("protocol", "grouped")
 
+    arch_counts = {}
+    for item in runs:
+        arch_counts[item["arch"]] = arch_counts.get(item["arch"], 0) + 1
+
+    def _make_entry(item: dict, seed: int) -> dict:
+        arch = item["arch"]
+        recipe = item["recipe"]
+        run_subdir = item.get("name") or (recipe if arch_counts.get(arch, 1) > 1 else arch)
+        return {
+            "arch": arch,
+            "recipe": recipe,
+            "seed": seed,
+            "protocol": protocol,
+            "run_subdir": run_subdir,
+        }
+
     plan = []
     if order == "seed_major":
         for seed in seeds:
             for item in runs:
-                plan.append({
-                    "arch": item["arch"],
-                    "recipe": item["recipe"],
-                    "seed": seed,
-                    "protocol": protocol,
-                })
+                plan.append(_make_entry(item, seed))
     else:
         for item in runs:
             for seed in seeds:
-                plan.append({
-                    "arch": item["arch"],
-                    "recipe": item["recipe"],
-                    "seed": seed,
-                    "protocol": protocol,
-                })
+                plan.append(_make_entry(item, seed))
     return plan
 
 
@@ -129,10 +135,11 @@ def print_dry_run(suite_spec: dict, plan: list[dict]) -> None:
     print(f"Total runs : {len(plan)}")
     print("-" * 72)
     for idx, item in enumerate(plan, 1):
+        subdir = item.get("run_subdir", item["arch"])
         print(
             f"  [{idx:02d}/{len(plan):02d}] arch={item['arch']:<20} "
             f"seed={item['seed']}  recipe={item['recipe']}  "
-            f"-> experiments/suite_{suite_spec['suite']}/{item['arch']}/seed{item['seed']}/"
+            f"-> experiments/suite_{suite_spec['suite']}/{subdir}/seed{item['seed']}/"
         )
     print("-" * 72)
     print("Tiempo estimado total en RTX A4000 (15 corridas): ~3.0 - 4.0 horas")
@@ -185,11 +192,12 @@ def execute_single_run(
     recipe_name = item["recipe"]
     seed = int(item["seed"])
     protocol = item["protocol"]
+    run_subdir = item.get("run_subdir", arch)
 
-    run_dir = suite_dir / arch / f"seed{seed}"
+    run_dir = suite_dir / run_subdir / f"seed{seed}"
     done_file = run_dir / "DONE.json"
     if done_file.exists():
-        print(f"[SKIP] {arch} seed{seed} ya cuenta con DONE.json", flush=True)
+        print(f"[SKIP] {run_subdir} seed{seed} ya cuenta con DONE.json", flush=True)
         return json.loads(done_file.read_text(encoding="utf-8"))
 
     run_dir.mkdir(parents=True, exist_ok=True)
@@ -200,7 +208,7 @@ def execute_single_run(
     config["architecture"] = arch
     config["seed"] = seed
     config["verbose"] = 2
-    config["experiments_dir"] = str(suite_dir / arch)
+    config["experiments_dir"] = str(suite_dir / run_subdir)
 
     split_conf = config.setdefault("split", {})
     split_conf["protocol"] = protocol
@@ -247,7 +255,12 @@ def execute_single_run(
 
     run_id = f"seed{seed}"
     split_hash = compute_file_hash(split_csv_path)
-    y_val = np.concatenate([batch[1].numpy() for batch in val_ds])
+    y_val_raw = np.concatenate([batch[1].numpy() for batch in val_ds])
+    y_val = (
+        np.argmax(y_val_raw, axis=-1).astype(np.int32)
+        if y_val_raw.ndim == 2
+        else y_val_raw.astype(np.int32)
+    )
     np.save(run_dir / "val_labels.npy", y_val)
 
     callbacks_conf = config.get("callbacks", {})
@@ -259,11 +272,11 @@ def execute_single_run(
     p2_rel_id = f"{run_id}/phase2"
 
     callbacks_p1 = build_callbacks(
-        cb_p1_conf, p1_rel_id, experiments_dir=str(suite_dir / arch),
+        cb_p1_conf, p1_rel_id, experiments_dir=str(suite_dir / run_subdir),
         val_ds=val_ds, y_val=y_val, mel_idx=mel_index
     )
     callbacks_p2 = build_callbacks(
-        cb_p2_conf, p2_rel_id, experiments_dir=str(suite_dir / arch),
+        cb_p2_conf, p2_rel_id, experiments_dir=str(suite_dir / run_subdir),
         val_ds=val_ds, y_val=y_val, mel_idx=mel_index
     )
 
@@ -363,7 +376,7 @@ def execute_single_run(
 
     save_run_config(
         config,
-        run_id=f"{arch}/seed{seed}",
+        run_id=f"{run_subdir}/seed{seed}",
         experiments_dir=str(suite_dir),
         label_map=loader.label_map,
         hw_info=hw_info,
@@ -374,7 +387,8 @@ def execute_single_run(
             "seed": seed,
             "total_params": total_params,
             "trainable_params": trainable_params,
-            "checkpoint_path": str(top_best_ckpt.resolve()),
+            "checkpoint_path": str((run_dir / "last_model.keras").resolve()),
+            "best_checkpoint_path": str(top_best_ckpt.resolve()),
             "sec_per_epoch": sec_per_epoch,
             "elapsed_sec": elapsed_total,
         },
@@ -382,13 +396,15 @@ def execute_single_run(
 
     done_payload = {
         "arch": arch,
+        "run_subdir": run_subdir,
         "seed": seed,
         "recipe": recipe_name,
         "protocol": protocol,
         "completed_at": datetime.now().isoformat(),
         "git_commit": _get_git_head(),
         "split_hash": split_hash,
-        "checkpoint_path": str(top_best_ckpt.resolve()),
+        "checkpoint_path": str((run_dir / "last_model.keras").resolve()),
+        "best_checkpoint_path": str(top_best_ckpt.resolve()),
         "total_params": total_params,
         "trainable_params": trainable_params,
         "sec_per_epoch": sec_per_epoch,
@@ -434,7 +450,8 @@ def generate_validation_report(
     for item in plan:
         arch = item["arch"]
         seed = int(item["seed"])
-        run_dir = suite_dir / arch / f"seed{seed}"
+        run_subdir = item.get("run_subdir", arch)
+        run_dir = suite_dir / run_subdir / f"seed{seed}"
         done_file = run_dir / "DONE.json"
         if not done_file.exists():
             continue
@@ -489,7 +506,11 @@ def generate_validation_report(
     df.to_csv(csv_path, index=False)
 
     if report_md_path is None:
-        report_md_path = REPO_ROOT / "docs" / "resultados" / f"suite_{suite_spec.get('suite', 'main_v1')}.md"
+        suite_id = suite_spec.get("suite", "main_v1")
+        if suite_id == "main_v1":
+            report_md_path = REPO_ROOT / "docs" / "resultados" / f"suite_{suite_id}.md"
+        else:
+            report_md_path = suite_dir / "suite_summary.md"
     report_md_path.parent.mkdir(parents=True, exist_ok=True)
 
     lines = [
@@ -510,12 +531,11 @@ def generate_validation_report(
             "| Arquitectura | Receta | Parámetros | s/época | Accuracy | Balanced Acc | Macro-F1 | Sens. MEL (`argmax`) | AUC MEL | AUC Macro OvR |",
             "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|",
         ])
-        arch_order = [r["arch"] for r in suite_spec.get("runs", [])]
-        for arch in arch_order:
-            sub = df[df["arch"] == arch]
+        run_groups = [(r["arch"], r["recipe"]) for r in suite_spec.get("runs", [])]
+        for arch, recipe in run_groups:
+            sub = df[(df["arch"] == arch) & (df["recipe"] == recipe)]
             if sub.empty:
                 continue
-            recipe = sub["recipe"].iloc[0]
             params = int(sub["total_params"].iloc[0])
             sec = f"{sub['sec_per_epoch'].mean():.1f} ± {sub['sec_per_epoch'].std(ddof=0):.1f}"
             lines.append(
@@ -535,14 +555,15 @@ def generate_validation_report(
             "| Arquitectura | Accuracy | Balanced Acc | Macro-F1 | Sens. MEL (`argmax`) | Sens. MEL (Pto. Op.) | AUC MEL | AUC Macro OvR | Gate (val) |",
             "|---|---:|---:|---:|---:|---:|---:|---:|:---:|",
         ])
-        for arch in arch_order:
-            sub = df[df["arch"] == arch]
+        for arch, recipe in run_groups:
+            sub = df[(df["arch"] == arch) & (df["recipe"] == recipe)]
             if sub.empty:
                 continue
             n_pass = int(sub["gate_passed"].sum())
             gate_str = f"PASS ({n_pass}/{len(sub)})" if n_pass == len(sub) else f"FAIL ({n_pass}/{len(sub)})"
+            label_col = f"`{arch}` (`{recipe}`)" if len(set(a for a, _ in run_groups)) < len(run_groups) else f"`{arch}`"
             lines.append(
-                f"| `{arch}` | "
+                f"| {label_col} | "
                 f"{sub['best_accuracy'].mean():.4f} ± {sub['best_accuracy'].std(ddof=0):.4f} | "
                 f"{sub['best_balanced_accuracy'].mean():.4f} ± {sub['best_balanced_accuracy'].std(ddof=0):.4f} | "
                 f"{sub['best_macro_f1'].mean():.4f} ± {sub['best_macro_f1'].std(ddof=0):.4f} | "
@@ -648,9 +669,10 @@ def verify_phase_e_guards(
     plan = build_execution_plan(suite_spec)
     missing_done = []
     for item in plan:
-        done_path = suite_dir / item["arch"] / f"seed{item['seed']}" / "DONE.json"
+        run_subdir = item.get("run_subdir", item["arch"])
+        done_path = suite_dir / run_subdir / f"seed{item['seed']}" / "DONE.json"
         if not done_path.exists():
-            missing_done.append(f"{item['arch']}/seed{item['seed']}")
+            missing_done.append(f"{run_subdir}/seed{item['seed']}")
     if missing_done:
         raise RuntimeError(
             f"Fase E bloqueada: faltan {len(missing_done)} archivos DONE.json: {missing_done}"
@@ -673,66 +695,256 @@ def verify_phase_e_guards(
     }
 
 
+ENS9_ARCHS = ("densenet121", "mobilenetv3", "densenet121_bilstm")
+PRETRAINED_4_ARCHS = ("densenet121", "resnet50", "mobilenetv3", "densenet121_bilstm")
+ALL_5_ARCHS = ("densenet121", "resnet50", "mobilenetv3", "densenet121_bilstm", "cnn_bilstm")
+
+
+def compute_mel_threshold_midpoint_rule(
+    y_true: np.ndarray,
+    y_proba: np.ndarray,
+    mel_idx: int = 4,
+    sweep: np.ndarray | None = None,
+    gate_thresholds: dict | None = None,
+) -> dict:
+    """
+    Regla preregistrada de umbral MEL (Adenda v3.1, Parte 2 §4):
+    - Sobre val, barrido de t de 0.05 a 0.60 en pasos de 0.01.
+    - Se toma el intervalo contiguo de t que cumple los 4 criterios del gate y
+      `t = punto medio del intervalo`, redondeado a 0.01 (ROUND_HALF_UP).
+    - Si no hay intervalo, usa `argmax` y marca `"gate no alcanzado"` con la frontera.
+    """
+    from decimal import Decimal, ROUND_HALF_UP
+    from sklearn.metrics import (
+        accuracy_score,
+        balanced_accuracy_score,
+        confusion_matrix,
+        f1_score,
+        precision_score,
+        recall_score,
+    )
+    from src.evaluation.metrics import apply_mel_threshold, _specificity_by_class
+
+    if sweep is None:
+        sweep = np.round(np.arange(0.05, 0.6001, 0.01), 2)
+    else:
+        sweep = np.round(np.asarray(sweep, dtype=np.float64), 2)
+
+    if gate_thresholds is None:
+        gate_thresholds = {
+            "accuracy": 0.80,
+            "balanced_accuracy": 0.65,
+            "macro_f1": 0.65,
+            "mel_recall": 0.65,
+        }
+
+    y_true = np.asarray(y_true, dtype=int)
+    probs = np.asarray(y_proba, dtype=np.float64)
+    n_classes = probs.shape[1]
+    class_indices = list(range(n_classes))
+
+    def _eval_preds(preds: np.ndarray, threshold_val: float | None) -> dict:
+        acc = float(accuracy_score(y_true, preds))
+        bal_acc = float(balanced_accuracy_score(y_true, preds))
+        macro_f1 = float(f1_score(y_true, preds, average="macro", zero_division=0))
+        mel_rec = float(recall_score(y_true == mel_idx, preds == mel_idx, zero_division=0))
+        mel_prec = float(precision_score(y_true == mel_idx, preds == mel_idx, zero_division=0))
+        cm = confusion_matrix(y_true, preds, labels=class_indices)
+        spec = float(_specificity_by_class(cm)[mel_idx])
+        passes = (
+            acc >= gate_thresholds["accuracy"]
+            and bal_acc >= gate_thresholds["balanced_accuracy"]
+            and macro_f1 >= gate_thresholds["macro_f1"]
+            and mel_rec >= gate_thresholds["mel_recall"]
+        )
+        return {
+            "threshold": threshold_val,
+            "accuracy": acc,
+            "balanced_accuracy": bal_acc,
+            "macro_f1": macro_f1,
+            "mel_recall": mel_rec,
+            "mel_precision": mel_prec,
+            "mel_specificity": spec,
+            "passes_gate": bool(passes),
+        }
+
+    table = []
+    for t in sweep:
+        t_float = float(np.round(t, 2))
+        preds = apply_mel_threshold(probs, t_float, mel_idx=mel_idx)
+        table.append(_eval_preds(preds, t_float))
+
+    argmax_preds = np.argmax(probs, axis=1)
+    argmax_metrics = _eval_preds(argmax_preds, None)
+
+    frontier_acc80 = [r for r in table if r["accuracy"] >= 0.80]
+    best_frontier_80 = (
+        max(frontier_acc80, key=lambda r: (r["mel_recall"], r["macro_f1"]))
+        if frontier_acc80 else None
+    )
+    frontier_acc78 = [r for r in table if r["accuracy"] >= 0.78]
+    best_frontier_78 = (
+        max(frontier_acc78, key=lambda r: (r["mel_recall"], r["macro_f1"]))
+        if frontier_acc78 else None
+    )
+    frontier = {
+        "acc_ge_080": best_frontier_80,
+        "acc_ge_078": best_frontier_78,
+    }
+
+    # Identificar intervalos contiguos donde passes_gate == True
+    segments: list[list[dict]] = []
+    current_seg: list[dict] = []
+    for row in table:
+        if row["passes_gate"]:
+            current_seg.append(row)
+        else:
+            if current_seg:
+                segments.append(current_seg)
+                current_seg = []
+    if current_seg:
+        segments.append(current_seg)
+
+    if segments:
+        # Si hay varios segmentos, elegir el más largo (desempate: mayor Macro-F1 medio)
+        best_seg = max(
+            segments,
+            key=lambda seg: (len(seg), float(np.mean([r["macro_f1"] for r in seg]))),
+        )
+        t_low = float(best_seg[0]["threshold"])
+        t_high = float(best_seg[-1]["threshold"])
+        mid_dec = (Decimal(str(t_low)) + Decimal(str(t_high))) / Decimal("2")
+        t_mid = float(mid_dec.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
+
+        # Buscar fila exacta en la tabla o evaluar en t_mid
+        matching = [r for r in table if abs(r["threshold"] - t_mid) < 1e-6]
+        selected_metrics = matching[0] if matching else _eval_preds(
+            apply_mel_threshold(probs, t_mid, mel_idx=mel_idx), t_mid
+        )
+        return {
+            "gate_passed": True,
+            "status": "gate_alcanzado",
+            "decision_mode": "mel_threshold",
+            "interval": [t_low, t_high],
+            "interval_points": len(best_seg),
+            "selected_threshold": t_mid,
+            "selected": selected_metrics,
+            "argmax": argmax_metrics,
+            "frontier": frontier,
+            "sweep_table": table,
+        }
+
+    return {
+        "gate_passed": False,
+        "status": "gate no alcanzado",
+        "decision_mode": "argmax",
+        "interval": None,
+        "interval_points": 0,
+        "selected_threshold": None,
+        "selected": argmax_metrics,
+        "argmax": argmax_metrics,
+        "frontier": frontier,
+        "sweep_table": table,
+    }
+
+
+def _resolve_candidate_run_dir(
+    suite_dir: Path,
+    arch: str,
+    seed: int,
+    adopted_recipe: str = "pretrained_v1",
+) -> Path:
+    """
+    Resuelve el directorio de una corrida (`arch`, `seed`) considerando si `adopted_recipe`
+    proviene de `suite_reg_v1` o del propio `suite_dir`.
+    """
+    default_recipe = "scratch_v1" if arch == "cnn_bilstm" else "pretrained_v1"
+    if adopted_recipe != default_recipe:
+        reg_dir_recipe = suite_dir.parent / "suite_reg_v1" / adopted_recipe / f"seed{seed}"
+        if (reg_dir_recipe / "DONE.json").exists():
+            return reg_dir_recipe
+        reg_dir_arch = suite_dir.parent / "suite_reg_v1" / f"{arch}_{adopted_recipe}" / f"seed{seed}"
+        if (reg_dir_arch / "DONE.json").exists():
+            return reg_dir_arch
+    return suite_dir / arch / f"seed{seed}"
+
+
+def _load_last_epoch_val_probs_and_ckpt(run_dir: Path) -> tuple[np.ndarray, str, dict]:
+    done = json.loads((run_dir / "DONE.json").read_text(encoding="utf-8"))
+    val_last_path = run_dir / "val_last_probs.npy"
+    val_best_path = run_dir / "val_probs.npy"
+    probs = np.load(val_last_path if val_last_path.exists() else val_best_path)
+    last_ckpt = run_dir / "last_model.keras"
+    best_ckpt = run_dir / "best_model.keras"
+    ckpt_path = str((last_ckpt if last_ckpt.exists() else best_ckpt).resolve())
+    return probs, ckpt_path, done
+
+
 def run_phase_e_validation_stage(
     suite_spec: dict,
     suite_dir: Path,
     eval_tta_fn=None,
 ) -> dict:
     """
-    Ejecuta el paso 7.2 ANTES de abrir cualquier dato de test, usando únicamente
-    `val_probs.npy` y `val_labels.npy`:
-    - Punto de operación de MEL por corrida y modelo (t en 0.05..0.60, paso 0.01).
-    - Evaluación de TTA (si está disponible) y ensemble de las 5 arquitecturas por semilla en val.
-    - Selección del modelo ganador.
-    - Guarda `phase_e/mel_operating_point.json`.
+    Preregistro de la Fase E (Adenda v3.1, Parte 2):
+    ANTES de abrir cualquier dato de test, usando únicamente `val_last_probs.npy`
+    y `last_model.keras` (sin TTA):
+    1. Construye el candidato principal `ENS-9` (`{densenet121, mobilenetv3, densenet121_bilstm}` × 3 semillas)
+       con las recetas adoptadas (`pretrained_v1` por defecto).
+    2. Construye los candidatos secundarios:
+       - 15 corridas individuales (`argmax`),
+       - 5 ensembles de 3 semillas por arquitectura,
+       - ensemble de 4 preentrenadas (12 modelos),
+       - ensemble de las 5 arquitecturas (15 modelos).
+    3. Aplica la regla de punto medio del intervalo contiguo del Gate en `0.05..0.60` (paso `0.01`).
+    4. Escribe `phase_e/preregistro.json` (y `phase_e/mel_operating_point.json`).
     """
-    from src.evaluation.metrics import sweep_mel_operating_point, compute_metrics_from_arrays
-    from src.data.dataset_loader import CLASS_ORDER
-
-    label_map = {cls: idx for idx, cls in enumerate(CLASS_ORDER)}
     plan = build_execution_plan(suite_spec)
+    seeds = [int(s) for s in suite_spec.get("seeds", [42, 43, 44])]
+    adopted_recipes_cfg = suite_spec.get("adopted_recipes", {})
 
-    per_run_operating_points = {}
-    val_probs_by_seed_arch = {}
+    per_run_info = {}
+    val_probs_by_arch_seed: dict[str, dict[int, np.ndarray]] = {}
+    ckpts_by_arch_seed: dict[str, dict[int, str]] = {}
+    recipes_by_arch: dict[str, str] = {}
     val_labels_ref = None
     rows_for_winner = []
 
     for item in plan:
         arch = item["arch"]
         seed = int(item["seed"])
-        run_dir = suite_dir / arch / f"seed{seed}"
-        done = json.loads((run_dir / "DONE.json").read_text(encoding="utf-8"))
-        val_probs = np.load(run_dir / "val_probs.npy")
+        default_rec = item["recipe"]
+        adopted_rec = adopted_recipes_cfg.get(arch, default_rec)
+        recipes_by_arch[arch] = adopted_rec
+
+        run_dir = _resolve_candidate_run_dir(suite_dir, arch, seed, adopted_recipe=adopted_rec)
+        val_probs, ckpt_path, done = _load_last_epoch_val_probs_and_ckpt(run_dir)
         val_labels = np.load(run_dir / "val_labels.npy")
         val_labels_ref = val_labels
 
-        sweep_res = sweep_mel_operating_point(val_labels, val_probs, mel_idx=4)
-        tta_improved = False
-        tta_macro_f1 = None
-        if eval_tta_fn is not None:
-            tta_probs = eval_tta_fn(arch, seed, run_dir)
-            if tta_probs is not None:
-                np.save(run_dir / "val_tta_probs.npy", tta_probs)
-                tta_summary, _, _, _ = compute_metrics_from_arrays(
-                    val_labels, tta_probs, label_map, mel_class_index=4, bootstrap_samples=0
-                )
-                tta_macro_f1 = float(tta_summary["macro_f1"])
-                tta_improved = bool(tta_macro_f1 > sweep_res["argmax"]["macro_f1"])
-
+        rule_res = compute_mel_threshold_midpoint_rule(val_labels, val_probs, mel_idx=4)
         key = f"{arch}/seed{seed}"
-        per_run_operating_points[key] = {
+        per_run_info[key] = {
             "arch": arch,
             "seed": seed,
-            "gate_passed": sweep_res["gate_passed"],
-            "selected_threshold": sweep_res["selected"]["threshold"],
-            "selected_val_metrics": sweep_res["selected"],
-            "argmax_val_metrics": sweep_res["argmax"],
-            "frontier": sweep_res["frontier"],
-            "tta_improved": tta_improved,
-            "tta_val_macro_f1": tta_macro_f1,
-            "sweep_table": sweep_res["sweep_table"],
+            "recipe": done.get("recipe", adopted_rec),
+            "checkpoint_path": ckpt_path,
+            "checkpoint_type": "last_model.keras",
+            "tta": False,
+            "decision_mode_secondary": "argmax",
+            "gate_passed": rule_res["gate_passed"],
+            "status": rule_res["status"],
+            "interval": rule_res["interval"],
+            "selected_threshold": rule_res["selected_threshold"],
+            "selected_val_metrics": rule_res["selected"],
+            "argmax_val_metrics": rule_res["argmax"],
+            "frontier": rule_res["frontier"],
+            "tta_improved": False,
+            "tta_val_macro_f1": None,
+            "sweep_table": rule_res["sweep_table"],
         }
-        val_probs_by_seed_arch.setdefault(seed, {})[arch] = val_probs
+        val_probs_by_arch_seed.setdefault(arch, {})[seed] = val_probs
+        ckpts_by_arch_seed.setdefault(arch, {})[seed] = ckpt_path
         rows_for_winner.append({
             "arch": arch,
             "seed": seed,
@@ -742,37 +954,330 @@ def run_phase_e_validation_stage(
             "sec_per_epoch": done["sec_per_epoch"],
         })
 
-    # Ensemble por semilla en validación
-    ensembles_val = {}
-    for seed, arch_dict in sorted(val_probs_by_seed_arch.items()):
-        avg_probs = np.mean(list(arch_dict.values()), axis=0)
-        ens_sweep = sweep_mel_operating_point(val_labels_ref, avg_probs, mel_idx=4)
-        best_single_f1 = max(
-            per_run_operating_points[f"{a}/seed{seed}"]["argmax_val_metrics"]["macro_f1"]
-            for a in arch_dict
-        )
-        ensembles_val[f"seed{seed}"] = {
-            "seed": seed,
-            "argmax": ens_sweep["argmax"],
-            "selected": ens_sweep["selected"],
-            "gate_passed": ens_sweep["gate_passed"],
-            "improves_over_best_single": bool(ens_sweep["argmax"]["macro_f1"] > best_single_f1),
+    def _build_ensemble_candidate(name: str, archs: tuple[str, ...]) -> dict:
+        avail_archs = [a for a in archs if a in val_probs_by_arch_seed]
+        probs_list = []
+        ckpt_list = []
+        composition = []
+        for a in avail_archs:
+            for s in seeds:
+                if s in val_probs_by_arch_seed[a]:
+                    probs_list.append(val_probs_by_arch_seed[a][s])
+                    ckpt_list.append(ckpts_by_arch_seed[a][s])
+                    composition.append({
+                        "arch": a,
+                        "seed": s,
+                        "recipe": recipes_by_arch.get(a, "pretrained_v1"),
+                        "checkpoint": ckpts_by_arch_seed[a][s],
+                    })
+        avg_probs = np.mean(probs_list, axis=0)
+        avg_probs = avg_probs / np.maximum(np.sum(avg_probs, axis=1, keepdims=True), 1e-12)
+        rule_res = compute_mel_threshold_midpoint_rule(val_labels_ref, avg_probs, mel_idx=4)
+        return {
+            "name": name,
+            "architectures": list(avail_archs),
+            "seeds": seeds,
+            "n_models": len(probs_list),
+            "adopted_recipes": {a: recipes_by_arch.get(a, "pretrained_v1") for a in avail_archs},
+            "checkpoints": ckpt_list,
+            "composition": composition,
+            "tta": False,
+            "gate_passed": rule_res["gate_passed"],
+            "status": rule_res["status"],
+            "decision_mode": rule_res["decision_mode"],
+            "interval": rule_res["interval"],
+            "interval_points": rule_res["interval_points"],
+            "selected_threshold": rule_res["selected_threshold"],
+            "selected_val_metrics": rule_res["selected"],
+            "argmax_val_metrics": rule_res["argmax"],
+            "frontier": rule_res["frontier"],
+        }
+
+    # Candidato principal: ENS-9 ({densenet121, mobilenetv3, densenet121_bilstm} x {42, 43, 44})
+    primary_ens9 = _build_ensemble_candidate("ENS-9", ENS9_ARCHS)
+
+    # Candidatos secundarios: ensembles de 3 semillas por arquitectura, 4 preentrenadas y las 5
+    arch_ensembles_3seeds = {
+        arch: _build_ensemble_candidate(f"ens_{arch}_3seeds", (arch,))
+        for arch in val_probs_by_arch_seed.keys()
+    }
+    ens_4_pretrained = _build_ensemble_candidate("ens_4_pretrained", PRETRAINED_4_ARCHS)
+    ens_all_5 = _build_ensemble_candidate("ens_all_5", ALL_5_ARCHS)
+
+    # También mantenemos ensembles_val por semilla para compatibilidad
+    ensembles_by_seed = {}
+    for s in seeds:
+        s_probs = [val_probs_by_arch_seed[a][s] for a in val_probs_by_arch_seed if s in val_probs_by_arch_seed[a]]
+        avg_s = np.mean(s_probs, axis=0)
+        r_s = compute_mel_threshold_midpoint_rule(val_labels_ref, avg_s, mel_idx=4)
+        ensembles_by_seed[f"seed{s}"] = {
+            "seed": s,
+            "argmax": r_s["argmax"],
+            "selected": r_s["selected"],
+            "gate_passed": r_s["gate_passed"],
+            "interval": r_s["interval"],
+            "selected_threshold": r_s["selected_threshold"],
         }
 
     winner_info = select_winner_architecture(pd.DataFrame(rows_for_winner))
     phase_e_dir = suite_dir / "phase_e"
     phase_e_dir.mkdir(parents=True, exist_ok=True)
 
-    payload = {
+    preregistro_payload = {
         "generated_at": datetime.now().isoformat(),
+        "rule": {
+            "checkpoint_policy": "last_model.keras (última época de cada corrida)",
+            "tta_enabled": False,
+            "mel_threshold_grid": {"start": 0.05, "stop": 0.60, "step": 0.01},
+            "gate_thresholds": {
+                "accuracy": 0.80,
+                "balanced_accuracy": 0.65,
+                "macro_f1": 0.65,
+                "mel_recall": 0.65,
+            },
+            "selection_rule": (
+                "Intervalo contiguo de t en [0.05, 0.60] (paso 0.01) que cumple los 4 criterios del gate; "
+                "t = punto medio del intervalo redondeado a 0.01. Si no hay intervalo, usa argmax y marca "
+                "'gate no alcanzado' con la frontera."
+            ),
+        },
+        "primary_candidate": primary_ens9,
+        "secondary_candidates": {
+            "individual_runs": {
+                k: {kk: vv for kk, vv in v.items() if kk != "sweep_table"}
+                for k, v in per_run_info.items()
+            },
+            "arch_ensembles_3seeds": arch_ensembles_3seeds,
+            "ens_4_pretrained": ens_4_pretrained,
+            "ens_all_5": ens_all_5,
+        },
         "winner": winner_info,
-        "runs": per_run_operating_points,
-        "ensembles_val": ensembles_val,
+        "runs": per_run_info,
+        "ensembles_val": ensembles_by_seed,
     }
-    (phase_e_dir / "mel_operating_point.json").write_text(
-        json.dumps(payload, indent=2), encoding="utf-8"
+
+    (phase_e_dir / "preregistro.json").write_text(
+        json.dumps(preregistro_payload, indent=2), encoding="utf-8"
     )
-    return payload
+    (phase_e_dir / "mel_operating_point.json").write_text(
+        json.dumps(preregistro_payload, indent=2), encoding="utf-8"
+    )
+    return preregistro_payload
+
+
+def _bootstrap_primary_candidate_test_ci(
+    y_true: np.ndarray,
+    probs: np.ndarray,
+    y_pred: np.ndarray,
+    mel_idx: int = 4,
+    n_boot: int = 1000,
+    seed: int = 42,
+) -> dict:
+    """
+    Calcula IC 95% por bootstrap (1000 remuestreos) para el candidato principal ENS-9 en test:
+    accuracy, balanced_accuracy, macro_f1, mel_sensitivity, mel_specificity y mel_auc.
+    """
+    from sklearn.metrics import (
+        accuracy_score,
+        balanced_accuracy_score,
+        confusion_matrix,
+        f1_score,
+        recall_score,
+        roc_auc_score,
+    )
+    from src.evaluation.metrics import _specificity_by_class
+
+    y_true = np.asarray(y_true, dtype=int)
+    probs = np.asarray(probs, dtype=np.float64)
+    y_pred = np.asarray(y_pred, dtype=int)
+    n_classes = probs.shape[1]
+    labels_idx = list(range(n_classes))
+
+    rng = np.random.default_rng(seed)
+    n = len(y_true)
+    samples = {
+        "accuracy": np.empty(n_boot, dtype=np.float64),
+        "balanced_accuracy": np.empty(n_boot, dtype=np.float64),
+        "macro_f1": np.empty(n_boot, dtype=np.float64),
+        "mel_sensitivity": np.empty(n_boot, dtype=np.float64),
+        "mel_specificity": np.empty(n_boot, dtype=np.float64),
+        "mel_auc": np.empty(n_boot, dtype=np.float64),
+    }
+
+    for b in range(n_boot):
+        idx = rng.integers(0, n, size=n)
+        yt = y_true[idx]
+        yp = y_pred[idx]
+        pr = probs[idx]
+        samples["accuracy"][b] = accuracy_score(yt, yp)
+        samples["balanced_accuracy"][b] = balanced_accuracy_score(yt, yp)
+        samples["macro_f1"][b] = f1_score(yt, yp, average="macro", zero_division=0)
+        samples["mel_sensitivity"][b] = recall_score(yt == mel_idx, yp == mel_idx, zero_division=0)
+        cm_b = confusion_matrix(yt, yp, labels=labels_idx)
+        samples["mel_specificity"][b] = _specificity_by_class(cm_b)[mel_idx]
+        mel_bin = (yt == mel_idx).astype(int)
+        if 0 < mel_bin.sum() < len(mel_bin):
+            samples["mel_auc"][b] = roc_auc_score(mel_bin, pr[:, mel_idx])
+        else:
+            samples["mel_auc"][b] = np.nan
+
+    ci95 = {}
+    for k, arr in samples.items():
+        valid = arr[~np.isnan(arr)]
+        if len(valid) > 0:
+            ci95[k] = [float(np.percentile(valid, 2.5)), float(np.percentile(valid, 97.5))]
+        else:
+            ci95[k] = [float("nan"), float("nan")]
+    return ci95
+
+
+def evaluate_candidates_on_test_arrays(
+    y_test: np.ndarray,
+    test_probs_by_arch_seed: dict[str, dict[int, np.ndarray]],
+    preregistro: dict,
+    suite_dir: Path,
+    bootstrap_samples: int = 1000,
+) -> dict:
+    """
+    Evalúa en test (una sola vez) el candidato principal ENS-9 y todos los secundarios
+    usando los umbrales y reglas fijados en `preregistro`.
+    """
+    from src.data.dataset_loader import CLASS_ORDER
+    from src.evaluation.metrics import apply_mel_threshold, compute_metrics_from_arrays
+
+    label_map = {cls: idx for idx, cls in enumerate(CLASS_ORDER)}
+    mel_idx = label_map["mel"]
+    phase_e_dir = suite_dir / "phase_e"
+    phase_e_dir.mkdir(parents=True, exist_ok=True)
+
+    # 1. Candidato principal: ENS-9
+    ens9_reg = preregistro["primary_candidate"]
+    ens9_probs_list = [
+        test_probs_by_arch_seed[c["arch"]][int(c["seed"])]
+        for c in ens9_reg["composition"]
+        if c["arch"] in test_probs_by_arch_seed and int(c["seed"]) in test_probs_by_arch_seed[c["arch"]]
+    ]
+    ens9_probs = np.mean(ens9_probs_list, axis=0)
+    ens9_probs = ens9_probs / np.maximum(np.sum(ens9_probs, axis=1, keepdims=True), 1e-12)
+    np.save(phase_e_dir / "ens9_test_probs.npy", ens9_probs)
+
+    t_ens9 = ens9_reg["selected_threshold"]
+    if t_ens9 is not None and ens9_reg["decision_mode"] == "mel_threshold":
+        ens9_preds = apply_mel_threshold(ens9_probs, float(t_ens9), mel_idx=mel_idx)
+    else:
+        ens9_preds = np.argmax(ens9_probs, axis=1)
+
+    ens9_summary, ens9_report, ens9_cm, ens9_norm_cm = compute_metrics_from_arrays(
+        y_test, ens9_probs, label_map, mel_class_index=mel_idx,
+        y_pred=ens9_preds, bootstrap_samples=bootstrap_samples, seed=42,
+    )
+    ens9_argmax_summary, _, _, _ = compute_metrics_from_arrays(
+        y_test, ens9_probs, label_map, mel_class_index=mel_idx,
+        bootstrap_samples=bootstrap_samples, seed=42,
+    )
+    ens9_ci95 = _bootstrap_primary_candidate_test_ci(
+        y_test, ens9_probs, ens9_preds, mel_idx=mel_idx, n_boot=bootstrap_samples, seed=42
+    )
+    ens9_summary["bootstrap_ci95_full"] = ens9_ci95
+
+    (phase_e_dir / "ens9_test_summary.json").write_text(json.dumps(ens9_summary, indent=2), encoding="utf-8")
+    (phase_e_dir / "ens9_test_classification_report.txt").write_text(ens9_report, encoding="utf-8")
+    np.savetxt(phase_e_dir / "ens9_test_confusion_matrix.csv", ens9_cm, fmt="%d", delimiter=",")
+    np.savetxt(phase_e_dir / "ens9_test_confusion_matrix_normalized.csv", ens9_norm_cm, delimiter=",")
+
+    val_m = ens9_reg["selected_val_metrics"]
+    val_vs_test_ens9 = {
+        "threshold_applied": t_ens9,
+        "decision_mode": ens9_reg["decision_mode"],
+        "val": {
+            "accuracy": val_m["accuracy"],
+            "balanced_accuracy": val_m["balanced_accuracy"],
+            "macro_f1": val_m["macro_f1"],
+            "mel_sensitivity": val_m["mel_recall"],
+            "mel_specificity": val_m["mel_specificity"],
+        },
+        "test": {
+            "accuracy": ens9_summary["accuracy"],
+            "balanced_accuracy": ens9_summary["balanced_accuracy"],
+            "macro_f1": ens9_summary["macro_f1"],
+            "mel_sensitivity": ens9_summary["recall_melanoma"],
+            "mel_specificity": ens9_summary["mel_specificity"],
+            "mel_auc": ens9_summary["mel_auc"],
+            "macro_auc_ovr": ens9_summary["macro_auc_ovr"],
+            "ci95": ens9_ci95,
+        },
+    }
+
+    # 2. Candidatos secundarios: 15 corridas individuales (argmax)
+    individual_test = {}
+    for arch, seed_dict in test_probs_by_arch_seed.items():
+        for seed, probs in seed_dict.items():
+            key = f"{arch}/seed{seed}"
+            s_argmax, _, _, _ = compute_metrics_from_arrays(
+                y_test, probs, label_map, mel_class_index=mel_idx, bootstrap_samples=0, seed=seed
+            )
+            individual_test[key] = {
+                "arch": arch,
+                "seed": seed,
+                "decision_mode": "argmax",
+                "tta_used": False,
+                "argmax": s_argmax,
+            }
+
+    # 3. Candidatos secundarios: ensembles de 3 semillas por arquitectura, 4 preentrenadas y las 5
+    def _eval_sec_ens(cand_reg: dict) -> dict:
+        p_list = [
+            test_probs_by_arch_seed[c["arch"]][int(c["seed"])]
+            for c in cand_reg["composition"]
+            if c["arch"] in test_probs_by_arch_seed and int(c["seed"]) in test_probs_by_arch_seed[c["arch"]]
+        ]
+        p_avg = np.mean(p_list, axis=0)
+        p_avg = p_avg / np.maximum(np.sum(p_avg, axis=1, keepdims=True), 1e-12)
+        s_argmax, _, _, _ = compute_metrics_from_arrays(
+            y_test, p_avg, label_map, mel_class_index=mel_idx, bootstrap_samples=0, seed=42
+        )
+        t_sel = cand_reg["selected_threshold"]
+        if t_sel is not None and cand_reg["decision_mode"] == "mel_threshold":
+            preds_op = apply_mel_threshold(p_avg, float(t_sel), mel_idx=mel_idx)
+            s_op, _, _, _ = compute_metrics_from_arrays(
+                y_test, p_avg, label_map, mel_class_index=mel_idx,
+                y_pred=preds_op, bootstrap_samples=0, seed=42,
+            )
+        else:
+            s_op = s_argmax
+        return {
+            "name": cand_reg["name"],
+            "threshold_applied": t_sel,
+            "decision_mode": cand_reg["decision_mode"],
+            "argmax": s_argmax,
+            "operating_point": s_op,
+        }
+
+    sec_reg = preregistro["secondary_candidates"]
+    arch_ens_test = {
+        arch: _eval_sec_ens(c_reg)
+        for arch, c_reg in sec_reg["arch_ensembles_3seeds"].items()
+    }
+    ens4_test = _eval_sec_ens(sec_reg["ens_4_pretrained"])
+    ens5_test = _eval_sec_ens(sec_reg["ens_all_5"])
+
+    return {
+        "primary_candidate": {
+            "name": "ENS-9",
+            "threshold_applied": t_ens9,
+            "decision_mode": ens9_reg["decision_mode"],
+            "operating_point": ens9_summary,
+            "argmax": ens9_argmax_summary,
+            "val_vs_test": val_vs_test_ens9,
+        },
+        "secondary_candidates": {
+            "individual_runs": individual_test,
+            "arch_ensembles_3seeds": arch_ens_test,
+            "ens_4_pretrained": ens4_test,
+            "ens_all_5": ens5_test,
+        },
+        "runs": individual_test,
+    }
 
 
 def run_phase_e(
@@ -784,10 +1289,12 @@ def run_phase_e(
     test_evaluator_fn=None,
 ) -> dict:
     """
-    Ejecuta la Fase E completa respetando el orden estricto:
+    Ejecuta la Fase E completa respetando el orden estricto (Adenda v3.1, Parte 2):
     1. Verificar guardas (`verify_phase_e_guards`).
-    2. Ejecutar etapa de validación (`run_phase_e_validation_stage`) y persistir `mel_operating_point.json`.
-    3. Evaluar `test` una sola vez (15 corridas + 3 ensembles) y escribir `phase_e/TEST_DONE.json`.
+    2. Ejecutar etapa de preregistro en validación (`run_phase_e_validation_stage`) y escribir
+       `phase_e/preregistro.json` ANTES de abrir cualquier dato de test.
+    3. Evaluar `test` una sola vez (principal ENS-9 + secundarios, con `last_model.keras`, sin TTA)
+       y escribir `phase_e/TEST_DONE.json`.
     """
     guards = verify_phase_e_guards(
         suite_spec,
@@ -797,19 +1304,24 @@ def run_phase_e(
         retest_reason=retest_reason,
     )
 
-    # Paso 2: Solo validación (ANTES de cargar cualquier dato de test)
-    val_stage = run_phase_e_validation_stage(suite_spec, suite_dir)
+    # Paso 2: Solo validación -> escribe phase_e/preregistro.json ANTES de abrir cualquier dato de test
+    preregistro = run_phase_e_validation_stage(suite_spec, suite_dir)
+    prereg_path = suite_dir / "phase_e" / "preregistro.json"
+    if not prereg_path.exists():
+        raise RuntimeError("Error interno: no se escribió phase_e/preregistro.json antes de test.")
 
     # Paso 3: Evaluar test una sola vez
     if test_evaluator_fn is not None:
-        test_results = test_evaluator_fn(suite_spec, suite_dir, val_stage)
+        test_results = test_evaluator_fn(suite_spec, suite_dir, preregistro)
     else:
-        test_results = _evaluate_suite_on_real_test(suite_spec, suite_dir, val_stage)
+        test_results = _evaluate_suite_on_real_test(suite_spec, suite_dir, preregistro)
 
     test_done_payload = {
         "completed_at": datetime.now().isoformat(),
         "guards": guards,
-        "winner": val_stage["winner"],
+        "preregistro_path": str(prereg_path.resolve()),
+        "primary_candidate": preregistro["primary_candidate"]["name"],
+        "winner": preregistro["winner"],
         "test_results": test_results,
     }
     phase_e_dir = suite_dir / "phase_e"
@@ -819,33 +1331,27 @@ def run_phase_e(
     return test_done_payload
 
 
-def _evaluate_suite_on_real_test(suite_spec: dict, suite_dir: Path, val_stage: dict) -> dict:
+def _evaluate_suite_on_real_test(suite_spec: dict, suite_dir: Path, preregistro: dict) -> dict:
     import tensorflow as tf
     from train import _build_registry
     from src.data.dataset_loader import DatasetLoader, CLASS_ORDER
     from src.training.trainer import SparseClassRecall
-    from src.evaluation.metrics import (
-        _collect_predictions,
-        apply_mel_threshold,
-        compute_metrics_from_arrays,
-    )
+    from src.evaluation.metrics import _collect_predictions, compute_metrics_from_arrays
 
     label_map = {cls: idx for idx, cls in enumerate(CLASS_ORDER)}
     mel_idx = label_map["mel"]
     registry = _build_registry()
     plan = build_execution_plan(suite_spec)
+    adopted_recipes_cfg = suite_spec.get("adopted_recipes", {})
 
-    runs_test = {}
-    test_probs_by_seed_arch = {}
+    test_probs_by_arch_seed: dict[str, dict[int, np.ndarray]] = {}
     test_labels_ref = None
 
     for item in plan:
         arch = item["arch"]
         seed = int(item["seed"])
-        recipe_name = item["recipe"]
-        run_dir = suite_dir / arch / f"seed{seed}"
-        key = f"{arch}/seed{seed}"
-        op_info = val_stage["runs"][key]
+        recipe_name = adopted_recipes_cfg.get(arch, item["recipe"])
+        run_dir = _resolve_candidate_run_dir(suite_dir, arch, seed, adopted_recipe=recipe_name)
 
         config = load_recipe_config(recipe_name)
         config["architecture"] = arch
@@ -858,65 +1364,36 @@ def _evaluate_suite_on_real_test(suite_spec: dict, suite_dir: Path, val_stage: d
         loader = DatasetLoader(config, builder.get_preprocess_fn())
         _, _, test_ds = loader.build()
 
-        ckpt_path = run_dir / "best_model.keras"
+        last_ckpt = run_dir / "last_model.keras"
+        ckpt_path = last_ckpt if last_ckpt.exists() else (run_dir / "best_model.keras")
         tf.keras.backend.clear_session()
         model = tf.keras.models.load_model(
             ckpt_path, custom_objects={"SparseClassRecall": SparseClassRecall}
         )
 
-        use_tta = bool(op_info.get("tta_improved", False))
-        y_test, test_probs = _collect_predictions(model, test_ds, tta=use_tta)
+        # Sin TTA en Fase E (Adenda v3.1, Parte 2 §3)
+        y_test, test_probs = _collect_predictions(model, test_ds, tta=False)
         test_labels_ref = y_test
+        np.save(run_dir / "test_last_probs.npy", test_probs)
         np.save(run_dir / "test_probs.npy", test_probs)
         np.save(run_dir / "test_labels.npy", y_test)
-        test_probs_by_seed_arch.setdefault(seed, {})[arch] = test_probs
+        test_probs_by_arch_seed.setdefault(arch, {})[seed] = test_probs
 
-        # Métricas en test con argmax puro y con punto de operación MEL
-        argmax_summary, _, _, _ = compute_metrics_from_arrays(
-            y_test, test_probs, label_map, mel_class_index=mel_idx, bootstrap_samples=1000, seed=seed
+        argmax_summary, report_txt, cm, norm_cm = compute_metrics_from_arrays(
+            y_test, test_probs, label_map, mel_class_index=mel_idx, bootstrap_samples=200, seed=seed
         )
-        t_val = float(op_info["selected_threshold"])
-        op_preds = apply_mel_threshold(test_probs, t_val, mel_idx=mel_idx)
-        op_summary, report_txt, cm, norm_cm = compute_metrics_from_arrays(
-            y_test, test_probs, label_map, mel_class_index=mel_idx,
-            y_pred=op_preds, bootstrap_samples=1000, seed=seed
-        )
-
         (run_dir / "test_summary_argmax.json").write_text(json.dumps(argmax_summary, indent=2), encoding="utf-8")
-        (run_dir / "test_summary_operating_point.json").write_text(json.dumps(op_summary, indent=2), encoding="utf-8")
         (run_dir / "test_classification_report.txt").write_text(report_txt, encoding="utf-8")
         np.savetxt(run_dir / "test_confusion_matrix.csv", cm, fmt="%d", delimiter=",")
         np.savetxt(run_dir / "test_confusion_matrix_normalized.csv", norm_cm, delimiter=",")
 
-        runs_test[key] = {
-            "arch": arch,
-            "seed": seed,
-            "threshold_applied": t_val,
-            "tta_used": use_tta,
-            "argmax": argmax_summary,
-            "operating_point": op_summary,
-        }
-
-    ensembles_test = {}
-    for seed, arch_dict in sorted(test_probs_by_seed_arch.items()):
-        avg_probs = np.mean(list(arch_dict.values()), axis=0)
-        ens_argmax, _, _, _ = compute_metrics_from_arrays(
-            test_labels_ref, avg_probs, label_map, mel_class_index=mel_idx, bootstrap_samples=1000, seed=seed
-        )
-        t_ens = float(val_stage["ensembles_val"][f"seed{seed}"]["selected"]["threshold"])
-        ens_preds = apply_mel_threshold(avg_probs, t_ens, mel_idx=mel_idx)
-        ens_op, _, _, _ = compute_metrics_from_arrays(
-            test_labels_ref, avg_probs, label_map, mel_class_index=mel_idx,
-            y_pred=ens_preds, bootstrap_samples=1000, seed=seed
-        )
-        ensembles_test[f"seed{seed}"] = {
-            "seed": seed,
-            "threshold_applied": t_ens,
-            "argmax": ens_argmax,
-            "operating_point": ens_op,
-        }
-
-    return {"runs": runs_test, "ensembles": ensembles_test}
+    return evaluate_candidates_on_test_arrays(
+        y_test=test_labels_ref,
+        test_probs_by_arch_seed=test_probs_by_arch_seed,
+        preregistro=preregistro,
+        suite_dir=suite_dir,
+        bootstrap_samples=1000,
+    )
 
 
 def main() -> int:
@@ -981,18 +1458,21 @@ def main() -> int:
 
         failures = []
         for idx, item in enumerate(plan, 1):
+            run_subdir = item.get("run_subdir", item["arch"])
             print(
-                f"\n>>> [{idx:02d}/{len(plan):02d}] Procesando {item['arch']} (seed={item['seed']})",
+                f"\n>>> [{idx:02d}/{len(plan):02d}] Procesando {item['arch']} / {run_subdir} (seed={item['seed']})",
                 flush=True,
             )
             try:
                 execute_single_run(suite_dir, item, epochs_override=args.epochs_override)
             except Exception as exc:
                 tb = traceback.format_exc()
-                err_dir = suite_dir / item["arch"] / f"seed{item['seed']}"
+                err_dir = suite_dir / run_subdir / f"seed{item['seed']}"
                 err_dir.mkdir(parents=True, exist_ok=True)
                 fail_payload = {
                     "arch": item["arch"],
+                    "recipe": item["recipe"],
+                    "run_subdir": run_subdir,
                     "seed": item["seed"],
                     "failed_at": datetime.now().isoformat(),
                     "error": str(exc),
@@ -1002,7 +1482,7 @@ def main() -> int:
                     json.dumps(fail_payload, indent=2), encoding="utf-8"
                 )
                 print(
-                    f"[ERROR] Falló {item['arch']} seed{item['seed']}: {exc}\n{tb}",
+                    f"[ERROR] Falló {run_subdir} seed{item['seed']}: {exc}\n{tb}",
                     file=sys.stderr,
                     flush=True,
                 )
@@ -1013,7 +1493,7 @@ def main() -> int:
             print(f"\nSuite finalizada con {len(failures)} fallos.", file=sys.stderr)
             return 1
 
-    print("\nSuite finalizada exitosamente (15/15 corridas completadas).", flush=True)
+    print(f"\nSuite finalizada exitosamente ({len(plan)}/{len(plan)} corridas completadas).", flush=True)
     return 0
 
 

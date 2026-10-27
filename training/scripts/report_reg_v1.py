@@ -310,7 +310,7 @@ def generate_reg_report() -> dict:
         f"- **Fecha de generación:** {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}",
         f"- **Commit Git:** `{_get_git_head()}`",
         "- **Arquitectura evaluada:** `mobilenetv3` (`MobileNetV3Large`, `3,244,167` parámetros, 3 semillas: `42, 43, 44`)",
-        "- **Split:** `ham10000_grouped_seed42.csv` (validación agrupada por `lesion_id`, `N_val = 1,419`)",
+        "- **Split:** `ham10000_grouped_seed42.csv` (validación agrupada por `lesion_id`, `N_val = 1,431`)",
         "- **Época de referencia:** **Última época** (`val_last_probs.npy` / `last_model.keras`)",
         "- **Subconjunto para brecha Train–Val:** Mismas `1,500` imágenes de `train` sin aumento (`seed=42`) empleadas en Fase D2.",
         "- **Estado del conjunto de test:** **INTACTO (0 lecturas de test)**.",

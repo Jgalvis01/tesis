@@ -75,26 +75,40 @@ python scripts/run_suite.py --suite main_v1 --report
 
 ---
 
-## 5. Fase E — Selección de Punto de Operación en Validación y Evaluación Única en Test
+## 5. Fase E — Preregistro en Validación y Evaluación Única en Test
 
-Solo tras la confirmación del usuario y habiendo etiquetado el commit actual con `git tag suite-main-v1-frozen`:
+> **Estado: CERRADA.** Ejecutada una sola vez el 2026-10-27 sobre el tag `suite-main-v1-frozen` (`9fd4561`). Resultado en [`resultados/fase_e_test.md`](resultados/fase_e_test.md). No se reevalúa test, no se reentrena y no se cambian umbrales; `--force-retest` exige `--retest-reason` y no debe usarse.
+
+Flujo seguido:
 
 ```bash
+# 1. Verificación previa al tag (val re-predicho vs. guardado; 15/15 PASS)
+python training/scripts/verify_val_predictions.py
+# 2. Dry-run: guardas, ENS-9, secundarios y t provisional, sin escribir nada ni abrir test
+python training/scripts/run_suite.py --suite main_v1 --phase-e --dry-run
+# 3. Congelar y ejecutar
 git tag suite-main-v1-frozen
-cd training
-python scripts/run_suite.py --suite main_v1 --phase-e
+python training/scripts/run_suite.py --suite main_v1 --phase-e
+# 4. Informe final a partir de los archivos guardados (sin nueva inferencia)
+python training/scripts/report_phase_e.py
 ```
 
 El comando `--phase-e`:
 1. Verifica que `suite-main-v1-frozen` apunte a `HEAD`, que existan los 15 `DONE.json` y que no exista `phase_e/TEST_DONE.json`.
-2. Con `val_probs.npy` y `val_labels.npy` exclusivamente:
-   - Barre el umbral `t` de melanoma en `[0.05, 0.60]` (paso `0.01`) seleccionando el punto que maximiza `val_macro_f1` cumpliendo los 4 criterios del gate (o reportando la frontera si ninguno alcanza los 4 simultáneamente).
-   - Evalúa TTA (4 flips) y el ensemble por semilla en validación.
-   - Selecciona la arquitectura ganadora y persiste `phase_e/mel_operating_point.json`.
-3. Abre el conjunto de test **una sola vez**, evalúa las 15 corridas y los 3 ensembles, escribe `phase_e/TEST_DONE.json` y actualiza [`resultados/suite_main_v1.md`](resultados/suite_main_v1.md).
+2. Antes de abrir test, con `last_model.keras` y sin TTA:
+   - Re-predice val con `predict_last_model_on_split` (la misma función que test) y lo guarda en `phase_e/val_repredicted/`.
+   - Construye el candidato principal **ENS-9** (`densenet121`, `mobilenetv3`, `densenet121_bilstm` × 3 semillas) y los secundarios (15 individuales, 5 ensembles por arquitectura, `ens_4_pretrained`, `ens_all_5`).
+   - Fija el umbral MEL por la regla del punto medio: intervalo contiguo de `t` en `[0.05, 0.60]` (paso `0.01`) que cumple los 4 criterios del gate en val; `t` = punto medio redondeado a `0.01` (si no hay intervalo, `argmax`). Registra también el resultado con `val_last_probs.npy` como referencia.
+   - Escribe `phase_e/preregistro.json` (y `mel_operating_point.json`).
+3. Abre el conjunto de test **una sola vez**, evalúa principal y secundarios y escribe `phase_e/TEST_DONE.json`.
+
+**Resultado (ENS-9, `t = 0.20`, intervalo `[0.12, 0.27]`):** test accuracy `0.8022`, balanced accuracy `0.6127`, Macro-F1 `0.6484`, sensibilidad MEL `0.7044`. **Gate en test no alcanzado (2/4).**
+
+> **Nota sobre float16:** la inferencia en `mixed_float16` no es bit-reproducible entre procesos (Δ de probabilidad hasta ~1e-2). Por eso la verificación previa compara decisiones (`argmax >= 1,428/1,431`, `|ΔMacro-F1| <= 0.001`) y el umbral se calcula con val re-predicho. Véase [`resultados/verificacion_prediccion_val.md`](resultados/verificacion_prediccion_val.md).
 
 ---
 
 ## Historial de cambios
 
+- **2026-10-27:** Sección 5 reescrita para reflejar la Fase E tal como se ejecutó (val re-predicho, ENS-9, regla del punto medio, sin TTA, dry-run, `verify_val_predictions.py`, `report_phase_e.py`) y su estado final: cerrada, `t = 0.20`, gate en test no alcanzado (2/4). Retirada la descripción anterior (TTA, maximización de Macro-F1, actualización de `suite_main_v1.md`), que no correspondía al código.
 - **2026-10-26:** Reescrita y movida desde `training/GUIA_FLUJO_ENTRENAMIENTO.md` a `docs/guia_flujo_entrenamiento.md` para reflejar las Fases B–E, las recetas `pretrained_v1` (r3) y `scratch_v1`, la suite `main_v1` (5 arquitecturas × 3 semillas) y el protocolo de evaluación única de test en Fase E. Documentado el hallazgo sobre `mel_threshold=0.17` en E1_B y el descarte de `r6`.

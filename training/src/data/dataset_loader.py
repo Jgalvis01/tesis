@@ -87,13 +87,13 @@ class DatasetLoader:
         self._train_labels = None
         self.pipeline_stages = {}
 
-    def build(self) -> Tuple[tf.data.Dataset, tf.data.Dataset, tf.data.Dataset]:
+    def load_split_frames(self) -> Tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+        """Resuelve rutas y etiquetas de train/val/test sin decodificar ninguna imagen."""
         if not self.data_dir.exists():
             raise FileNotFoundError(
                 f"No se encontró el directorio de datos: {self.data_dir}"
             )
 
-        batch_size = int(self.config.get('batch_size', self.config.get('training', {}).get('batch_size', 64)))
         mode = self._resolve_data_mode()
         logger.info(f"Modo de carga de datos: {mode}")
 
@@ -105,6 +105,11 @@ class DatasetLoader:
         for split_name, df in (('train', train_df), ('val', val_df), ('test', test_df)):
             for p in df['path'].values:
                 validate_processed_path(p)
+        return train_df, val_df, test_df
+
+    def build(self) -> Tuple[tf.data.Dataset, tf.data.Dataset, tf.data.Dataset]:
+        batch_size = int(self.config.get('batch_size', self.config.get('training', {}).get('batch_size', 64)))
+        train_df, val_df, test_df = self.load_split_frames()
 
         self._train_labels = train_df['label_idx'].values
 

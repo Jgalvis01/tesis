@@ -1,0 +1,8 @@
+suite: paper_A_v1
+protocol: random
+seeds: [42, 43, 44]
+order: seed_major
+runs:
+  - {arch: cnn_bilstm,  recipe: scratch_v1}
+  - {arch: densenet121, recipe: pretrained_v1}
+

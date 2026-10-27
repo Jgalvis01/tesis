@@ -93,6 +93,7 @@ def build_execution_plan(suite_spec: dict) -> list[dict]:
     runs = suite_spec.get("runs", [])
     order = suite_spec.get("order", "seed_major")
     protocol = suite_spec.get("protocol", "grouped")
+    split_csv = suite_spec.get("split_csv")
 
     arch_counts = {}
     for item in runs:
@@ -107,6 +108,7 @@ def build_execution_plan(suite_spec: dict) -> list[dict]:
             "recipe": recipe,
             "seed": seed,
             "protocol": protocol,
+            "split_csv": split_csv,
             "run_subdir": run_subdir,
         }
 
@@ -214,7 +216,12 @@ def execute_single_run(
 
     split_conf = config.setdefault("split", {})
     split_conf["protocol"] = protocol
-    split_csv_rel = split_conf.get("csv", f"splits/ham10000_{protocol}_seed42.csv")
+    if item.get("split_csv"):
+        split_csv_rel = item["split_csv"]
+    elif protocol:
+        split_csv_rel = f"splits/ham10000_{protocol}_seed42.csv"
+    else:
+        split_csv_rel = split_conf.get("csv", f"splits/ham10000_{protocol}_seed42.csv")
     split_csv_path = (TRAINING_DIR / split_csv_rel).resolve()
     split_conf["csv"] = str(split_csv_path)
 
@@ -520,7 +527,7 @@ def generate_validation_report(
         "",
         f"- **Fecha de generación:** {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}",
         f"- **Commit Git:** `{_get_git_head()}`",
-        f"- **Protocolo:** `{suite_spec.get('protocol', 'grouped')}` (`ham10000_grouped_seed42.csv`)",
+        f"- **Protocolo:** `{suite_spec.get('protocol', 'grouped')}` (`ham10000_{suite_spec.get('protocol', 'grouped')}_seed42.csv`)",
         f"- **Corridas completadas:** `{len(df)} / {len(plan)}`",
         "- **Estado del conjunto de test:** **INTACTO (no evaluado en Fase D)**.",
         "",

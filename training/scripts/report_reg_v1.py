@@ -15,6 +15,7 @@ from datetime import datetime
 from pathlib import Path
 
 import numpy as np
+import pandas as pd
 
 TRAINING_DIR = Path(__file__).resolve().parents[1]
 REPO_ROOT = TRAINING_DIR.parent
@@ -96,6 +97,7 @@ def compute_or_load_train_1500_metrics_for_run(run_dir: Path, cache_dir: Path) -
         )
         ckpt_path = run_dir / "last_model.keras"
         tf.keras.backend.clear_session()
+        print(f"[Train-1500 Eval] Evaluando {run_dir.parent.name}/{run_dir.name}/last_model.keras ...", flush=True)
         model = tf.keras.models.load_model(
             ckpt_path,
             custom_objects={"SparseClassRecall": SparseClassRecall},
@@ -117,18 +119,31 @@ def load_recipe_runs(base_dir: Path, subdir_name: str, cache_dir: Path) -> dict[
             continue
         done = json.loads(done_path.read_text(encoding="utf-8"))
         val_last = done["val_last_epoch"]
+        val_best = done["val_best_ckpt"]
+        log_csv = run_dir / "training_log.csv"
+        n_epochs = len(pd.read_csv(log_csv)) if log_csv.exists() else 55
+        sec_per_ep = float(done["sec_per_epoch"])
+        total_time_sec = sec_per_ep * n_epochs
+
         train_m = compute_or_load_train_1500_metrics_for_run(run_dir, cache_dir)
         runs[seed] = {
             "seed": seed,
             "recipe": done["recipe"],
-            "sec_per_epoch": float(done["sec_per_epoch"]),
-            "total_time_sec": float(done["sec_per_epoch"]) * 53.0,
+            "n_epochs": int(n_epochs),
+            "sec_per_epoch": sec_per_ep,
+            "total_time_sec": total_time_sec,
             "accuracy": float(val_last["accuracy"]),
             "balanced_accuracy": float(val_last["balanced_accuracy"]),
             "macro_f1": float(val_last["macro_f1"]),
             "mel_recall": float(val_last["mel_recall"]),
             "mel_auc": float(val_last["mel_auc"]),
             "macro_auc_ovr": float(val_last["macro_auc_ovr"]),
+            "best_accuracy": float(val_best["accuracy"]),
+            "best_balanced_accuracy": float(val_best["balanced_accuracy"]),
+            "best_macro_f1": float(val_best["macro_f1"]),
+            "best_mel_recall": float(val_best["mel_recall"]),
+            "best_mel_auc": float(val_best["mel_auc"]),
+            "best_macro_auc_ovr": float(val_best["macro_auc_ovr"]),
             "train_macro_f1": float(train_m["macro_f1"]),
             "train_balanced_accuracy": float(train_m["balanced_accuracy"]),
             "gap_macro_f1": float(train_m["macro_f1"] - val_last["macro_f1"]),
@@ -146,10 +161,17 @@ def summarize_recipe(runs_by_seed: dict[int, dict], ref_by_seed: dict[int, dict]
         "mel_recall",
         "mel_auc",
         "macro_auc_ovr",
+        "best_accuracy",
+        "best_balanced_accuracy",
+        "best_macro_f1",
+        "best_mel_recall",
+        "best_mel_auc",
+        "best_macro_auc_ovr",
         "train_macro_f1",
         "train_balanced_accuracy",
         "gap_macro_f1",
         "gap_balanced_accuracy",
+        "n_epochs",
         "sec_per_epoch",
         "total_time_sec",
     ]
@@ -161,7 +183,16 @@ def summarize_recipe(runs_by_seed: dict[int, dict], ref_by_seed: dict[int, dict]
 
     if ref_by_seed is not None:
         paired_deltas = {}
-        for k in ["accuracy", "balanced_accuracy", "macro_f1", "mel_recall", "mel_auc", "macro_auc_ovr", "gap_macro_f1"]:
+        for k in [
+            "accuracy",
+            "balanced_accuracy",
+            "macro_f1",
+            "mel_recall",
+            "mel_auc",
+            "macro_auc_ovr",
+            "gap_macro_f1",
+            "gap_balanced_accuracy",
+        ]:
             d_vals = np.array([runs_by_seed[s][k] - ref_by_seed[s][k] for s in seeds], dtype=np.float64)
             paired_deltas[k] = {
                 "by_seed": {s: float(runs_by_seed[s][k] - ref_by_seed[s][k]) for s in seeds},
@@ -224,9 +255,20 @@ def generate_reg_report() -> dict:
     if not ls_pass and not aug_pass:
         adopted_recipe = "pretrained_v1"
         decision_reason = (
-            "Ninguna de las dos variantes (`pretrained_v1_ls`, `pretrained_v1_aug`) cumple simultáneamente "
-            "los 3 criterios de adopción (en particular `Macro-F1 >= referencia + 0.015`). "
-            "Se mantiene `pretrained_v1` como receta final."
+            "Ninguna de las dos variantes (`pretrained_v1_ls`, `pretrained_v1_aug`) cumple los criterios de adopción "
+            "en validación (última época, media de 3 semillas): ambas reducen el Macro-F1 respecto a la referencia "
+            f"`pretrained_v1` (`{summaries['pretrained_v1_ls']['macro_f1_mean']:.4f}` con "
+            f"`Δ = {evals['pretrained_v1_ls']['delta_macro_f1']:+.4f}` en `pretrained_v1_ls`, y "
+            f"`{summaries['pretrained_v1_aug']['macro_f1_mean']:.4f}` con "
+            f"`Δ = {evals['pretrained_v1_aug']['delta_macro_f1']:+.4f}` en `pretrained_v1_aug`, "
+            f"frente al umbral requerido `>= {ref_summary['macro_f1_mean'] + 0.015:.4f}`), además de degradar "
+            "`balanced_accuracy` en más de `-0.010` y reducir el `AUC de MEL`. Mientras que `pretrained_v1_ls` "
+            f"no reduce la brecha train–val en Macro-F1 (`{summaries['pretrained_v1_ls']['gap_macro_f1_mean']:+.4f}` vs "
+            f"`{ref_summary['gap_macro_f1_mean']:+.4f}` en la referencia), `pretrained_v1_aug` sí reduce la brecha "
+            f"a `{summaries['pretrained_v1_aug']['gap_macro_f1_mean']:+.4f}` (`Train-1500 Macro-F1 = "
+            f"{summaries['pretrained_v1_aug']['train_macro_f1_mean']:.4f}`), pero a costa de subajuste tanto en train "
+            "como en val. Por regla preregistrada, **no se adopta ninguna variante** y la receta final sigue siendo "
+            "**`pretrained_v1`**."
         )
     elif ls_pass and not aug_pass:
         adopted_recipe = "pretrained_v1_ls"
@@ -267,17 +309,18 @@ def generate_reg_report() -> dict:
         "",
         f"- **Fecha de generación:** {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}",
         f"- **Commit Git:** `{_get_git_head()}`",
-        "- **Arquitectura evaluada:** `mobilenetv3` (`MobileNetV3Large`, 3 semillas: `42, 43, 44`)",
-        "- **Split:** `ham10000_grouped_seed42.csv` (validación agrupada por `lesion_id`, `N_val = 1,497`)",
-        "- **Época de referencia:** **Última época** (`val_last_probs.npy` / `last_model.keras`, época 53)",
+        "- **Arquitectura evaluada:** `mobilenetv3` (`MobileNetV3Large`, `3,244,167` parámetros, 3 semillas: `42, 43, 44`)",
+        "- **Split:** `ham10000_grouped_seed42.csv` (validación agrupada por `lesion_id`, `N_val = 1,419`)",
+        "- **Época de referencia:** **Última época** (`val_last_probs.npy` / `last_model.keras`)",
+        "- **Subconjunto para brecha Train–Val:** Mismas `1,500` imágenes de `train` sin aumento (`seed=42`) empleadas en Fase D2.",
         "- **Estado del conjunto de test:** **INTACTO (0 lecturas de test)**.",
         "",
         "---",
         "",
-        "## 1. Resumen Comparativo (Media ± Std entre 3 Semillas, Última Época)",
+        "## 1. Resumen Comparativo en Validación — Última Época (Media ± Std entre 3 Semillas)",
         "",
-        "| Receta | Accuracy | Balanced Acc | Macro-F1 | Sens. MEL (`argmax`) | AUC MEL | AUC Macro OvR | Train-1500 Macro-F1 | Brecha Train–Val (Macro-F1) | s/época | Tiempo/corrida (min) |",
-        "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
+        "| Receta | Accuracy | Balanced Acc | Macro-F1 | Sens. MEL (`argmax`) | AUC MEL | AUC Macro OvR | Train-1500 Macro-F1 | Brecha Train–Val (Macro-F1) | Train-1500 Bal. Acc | Brecha Train–Val (Bal. Acc) | Épocas | s/época | Tiempo/corrida (min) |",
+        "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
     ]
 
     all_recs = ["pretrained_v1"] + recipes_evaluated
@@ -295,6 +338,9 @@ def generate_reg_report() -> dict:
             f"{s['macro_auc_ovr_mean']:.4f} ± {s['macro_auc_ovr_std']:.4f} | "
             f"{s['train_macro_f1_mean']:.4f} ± {s['train_macro_f1_std']:.4f} | "
             f"`{s['gap_macro_f1_mean']:+.4f} ± {s['gap_macro_f1_std']:.4f}` | "
+            f"{s['train_balanced_accuracy_mean']:.4f} ± {s['train_balanced_accuracy_std']:.4f} | "
+            f"`{s['gap_balanced_accuracy_mean']:+.4f} ± {s['gap_balanced_accuracy_std']:.4f}` | "
+            f"{s['n_epochs_mean']:.1f} | "
             f"{s['sec_per_epoch_mean']:.1f} ± {s['sec_per_epoch_std']:.1f} | "
             f"{t_min:.2f} |"
         )
@@ -303,10 +349,10 @@ def generate_reg_report() -> dict:
         "",
         "---",
         "",
-        "## 2. Comparación Emparejada por Semilla (`seed42`, `seed43`, `seed44`)",
+        "## 2. Comparación Emparejada por Semilla (`seed42`, `seed43`, `seed44` — Última Época)",
         "",
-        "| Receta | Semilla | Accuracy | Balanced Acc | Macro-F1 | Δ Macro-F1 vs Ref | Sens. MEL | AUC MEL | Δ AUC MEL vs Ref | AUC Macro | Train-1500 F1 | Brecha Train–Val F1 | s/época |",
-        "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
+        "| Receta | Semilla | Accuracy | Balanced Acc | Macro-F1 | Δ Macro-F1 vs Ref | Sens. MEL | AUC MEL | Δ AUC MEL vs Ref | AUC Macro | Train-1500 F1 | Brecha Train–Val F1 | Train-1500 Bal Acc | Brecha Train–Val Bal Acc | Épocas | s/época | Tiempo (min) |",
+        "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
     ])
 
     for rec in all_recs:
@@ -318,20 +364,45 @@ def generate_reg_report() -> dict:
             d_mauc = r["mel_auc"] - ref_r["mel_auc"]
             d_f1_str = "—" if rec == "pretrained_v1" else f"`{d_f1:+.4f}`"
             d_mauc_str = "—" if rec == "pretrained_v1" else f"`{d_mauc:+.4f}`"
+            t_min = r["total_time_sec"] / 60.0
             lines.append(
                 f"| `{rec}` | {seed} | "
                 f"{r['accuracy']:.4f} | {r['balanced_accuracy']:.4f} | "
                 f"**{r['macro_f1']:.4f}** | {d_f1_str} | "
                 f"{r['mel_recall']:.4f} | {r['mel_auc']:.4f} | {d_mauc_str} | "
                 f"{r['macro_auc_ovr']:.4f} | {r['train_macro_f1']:.4f} | "
-                f"`{r['gap_macro_f1']:+.4f}` | {r['sec_per_epoch']:.1f} |"
+                f"`{r['gap_macro_f1']:+.4f}` | "
+                f"{r['train_balanced_accuracy']:.4f} | `{r['gap_balanced_accuracy']:+.4f}` | "
+                f"{r['n_epochs']} | {r['sec_per_epoch']:.1f} | {t_min:.2f} |"
             )
 
     lines.extend([
         "",
         "---",
         "",
-        "## 3. Evaluación del Criterio de Adopción (Adenda v3.1)",
+        "## 3. Métricas del Mejor Checkpoint (Referencia Complementaria)",
+        "",
+        "| Receta | Mejor Accuracy | Mejor Balanced Acc | Mejor Macro-F1 | Sens. MEL (`argmax`) | AUC MEL | AUC Macro OvR |",
+        "|---|---:|---:|---:|---:|---:|---:|",
+    ])
+    for rec in all_recs:
+        s = summaries[rec]
+        tag = " *(Referencia)*" if rec == "pretrained_v1" else ""
+        lines.append(
+            f"| `{rec}`{tag} | "
+            f"{s['best_accuracy_mean']:.4f} ± {s['best_accuracy_std']:.4f} | "
+            f"{s['best_balanced_accuracy_mean']:.4f} ± {s['best_balanced_accuracy_std']:.4f} | "
+            f"{s['best_macro_f1_mean']:.4f} ± {s['best_macro_f1_std']:.4f} | "
+            f"{s['best_mel_recall_mean']:.4f} ± {s['best_mel_recall_std']:.4f} | "
+            f"{s['best_mel_auc_mean']:.4f} ± {s['best_mel_auc_std']:.4f} | "
+            f"{s['best_macro_auc_ovr_mean']:.4f} ± {s['best_macro_auc_ovr_std']:.4f} |"
+        )
+
+    lines.extend([
+        "",
+        "---",
+        "",
+        "## 4. Evaluación del Criterio de Adopción y Decisión (Adenda v3.1)",
         "",
         "Reglas preregistradas respecto a la referencia `pretrained_v1` "
         f"(`Macro-F1 = {ref_summary['macro_f1_mean']:.4f}`, "

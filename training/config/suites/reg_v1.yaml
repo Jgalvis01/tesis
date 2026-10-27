@@ -1,0 +1,12 @@
+suite: reg_v1
+protocol: grouped
+order: seed_major
+seeds:
+  - 42
+  - 43
+  - 44
+runs:
+  - arch: mobilenetv3
+    recipe: pretrained_v1_ls
+  - arch: mobilenetv3
+    recipe: pretrained_v1_aug

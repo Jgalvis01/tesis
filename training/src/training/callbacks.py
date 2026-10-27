@@ -35,7 +35,10 @@ class ValMacroMetrics(tf.keras.callbacks.Callback):
 
     def _ensure_y_val(self):
         if self.y_val is None and self.val_ds is not None:
-            self.y_val = np.concatenate([batch[1].numpy() for batch in self.val_ds])
+            raw = np.concatenate([batch[1].numpy() for batch in self.val_ds])
+            self.y_val = np.argmax(raw, axis=-1).astype(np.int32) if raw.ndim == 2 else raw.astype(np.int32)
+        elif self.y_val is not None and np.asarray(self.y_val).ndim == 2:
+            self.y_val = np.argmax(self.y_val, axis=-1).astype(np.int32)
 
     def on_epoch_end(self, epoch, logs=None):
         logs = logs if logs is not None else {}

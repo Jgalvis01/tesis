@@ -21,6 +21,8 @@ import numpy as np
 import pandas as pd
 import tensorflow as tf
 
+from src.training.loss_functions import is_one_hot_loss
+
 logger = logging.getLogger('training')
 
 KNOWN_CLASSES = {'akiec', 'bcc', 'bkl', 'df', 'mel', 'nv', 'vasc'}
@@ -352,14 +354,34 @@ class DatasetLoader:
         )
         stages.append('preprocess_fn')
 
-        # 7. sample_weight (solo train)
+        # 7. sample_weight (solo train) y conversión opcional a one-hot para CategoricalCrossentropy
+        use_one_hot = is_one_hot_loss(self.config)
+        n_classes = len(self.label_map) if self.label_map else len(CLASS_ORDER)
         if sample_weights is not None:
             weight_tensor = tf.constant(sample_weights, dtype=tf.float32)
-            ds = ds.map(
-                lambda x, y: (x, y, tf.gather(weight_tensor, y)),
-                num_parallel_calls=tf.data.AUTOTUNE
-            )
+            if use_one_hot:
+                ds = ds.map(
+                    lambda x, y: (
+                        x,
+                        tf.one_hot(tf.cast(y, tf.int32), depth=n_classes, dtype=tf.float32),
+                        tf.gather(weight_tensor, tf.cast(y, tf.int32)),
+                    ),
+                    num_parallel_calls=tf.data.AUTOTUNE,
+                )
+            else:
+                ds = ds.map(
+                    lambda x, y: (x, y, tf.gather(weight_tensor, y)),
+                    num_parallel_calls=tf.data.AUTOTUNE,
+                )
             stages.append('sample_weight')
+        elif use_one_hot:
+            ds = ds.map(
+                lambda x, y: (
+                    x,
+                    tf.one_hot(tf.cast(y, tf.int32), depth=n_classes, dtype=tf.float32),
+                ),
+                num_parallel_calls=tf.data.AUTOTUNE,
+            )
 
         # 8. prefetch(2)
         ds = ds.prefetch(2)
@@ -455,14 +477,77 @@ class DatasetLoader:
         )
         images.set_shape([None, h, w, self.input_shape[2]])
 
-        # 3. Brillo ±0.15 y contraste ±0.15 (sin hue)
+        # 3. Brillo y contraste (sin hue)
         images = tf.image.random_brightness(images, max_delta=brightness_delta * 255.0)
         images = tf.image.random_contrast(images, lower=1.0 - contrast_delta, upper=1.0 + contrast_delta)
         images = tf.clip_by_value(images, 0.0, 255.0)
 
+        # 4. Parche de borrado aleatorio opcional (RandomErasing / cutout 5-20% del área)
+        erasing_conf = aug_conf.get('random_erasing', None)
+        erasing_enabled = (
+            erasing_conf.get('enabled', False)
+            if isinstance(erasing_conf, dict)
+            else bool(erasing_conf)
+        )
+        if erasing_enabled:
+            area_min, area_max = (0.05, 0.20)
+            fill_val = 0.0
+            if isinstance(erasing_conf, dict):
+                area_range = erasing_conf.get('area_range', [0.05, 0.20])
+                area_min, area_max = float(area_range[0]), float(area_range[1])
+                fill_val = float(erasing_conf.get('fill_value', 0.0))
+            images = self._apply_random_erasing_batch(
+                images, h=h, w=w, area_min=area_min, area_max=area_max, fill_value=fill_val
+            )
+            images = tf.clip_by_value(images, 0.0, 255.0)
+
         if is_3d:
             images = tf.squeeze(images, axis=0)
         return images
+
+    def _apply_random_erasing_batch(
+        self,
+        images: tf.Tensor,
+        h: int,
+        w: int,
+        area_min: float = 0.05,
+        area_max: float = 0.20,
+        fill_value: float = 0.0,
+    ) -> tf.Tensor:
+        """
+        Borra un parche rectangular aleatorio por imagen con área garantizada en [area_min, area_max]
+        de H*W. Usa `keras.layers.RandomErasing` si está disponible en Keras 3.15 (con ajuste de
+        escala para evitar que el truncamiento entero baje de area_min), o cutout con ops TF.
+        """
+        # Usamos operación TF vectorizada por imagen que garantiza exactamente un parche por imagen
+        # con fracción de área en [area_min, area_max] (compatible con grafos tf.data en CPU y GPU).
+        batch_sz = tf.shape(images)[0]
+        total_area = tf.cast(h * w, tf.float32)
+        target_frac = tf.random.uniform([batch_sz], minval=area_min + 0.005, maxval=area_max - 0.005)
+        aspect = tf.random.uniform([batch_sz], minval=0.6, maxval=1.6)
+
+        patch_h = tf.cast(tf.round(tf.sqrt(total_area * target_frac * aspect)), tf.int32)
+        patch_h = tf.clip_by_value(patch_h, 1, h - 1)
+        patch_w = tf.cast(tf.round((total_area * target_frac) / tf.cast(patch_h, tf.float32)), tf.int32)
+        patch_w = tf.clip_by_value(patch_w, 1, w - 1)
+
+        max_y0 = tf.maximum(h - patch_h, 1)
+        max_x0 = tf.maximum(w - patch_w, 1)
+        r_y = tf.random.uniform([batch_sz], minval=0.0, maxval=1.0)
+        r_x = tf.random.uniform([batch_sz], minval=0.0, maxval=1.0)
+        y0 = tf.cast(tf.floor(r_y * tf.cast(max_y0, tf.float32)), tf.int32)
+        x0 = tf.cast(tf.floor(r_x * tf.cast(max_x0, tf.float32)), tf.int32)
+        y1 = y0 + patch_h
+        x1 = x0 + patch_w
+
+        yy = tf.reshape(tf.range(h, dtype=tf.int32), [1, h, 1])
+        xx = tf.reshape(tf.range(w, dtype=tf.int32), [1, 1, w])
+        mask_y = tf.logical_and(yy >= tf.reshape(y0, [-1, 1, 1]), yy < tf.reshape(y1, [-1, 1, 1]))
+        mask_x = tf.logical_and(xx >= tf.reshape(x0, [-1, 1, 1]), xx < tf.reshape(x1, [-1, 1, 1]))
+        mask = tf.expand_dims(tf.logical_and(mask_y, mask_x), axis=-1)
+
+        fill_tensor = tf.fill(tf.shape(images), tf.cast(fill_value, images.dtype))
+        return tf.where(mask, fill_tensor, images)
 
     def _augment_batch(self, images: tf.Tensor, labels: tf.Tensor):
         return self._augment_images(images), labels

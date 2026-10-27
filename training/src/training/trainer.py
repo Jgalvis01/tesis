@@ -8,7 +8,7 @@ Fase 2 — Fine-tuning con descongelamiento `all_except_bn` (y `bn_trainable` co
 
 import logging
 import tensorflow as tf
-from src.training.loss_functions import get_loss
+from src.training.loss_functions import get_loss, is_one_hot_loss
 
 logger = logging.getLogger('training')
 
@@ -93,9 +93,7 @@ class Trainer:
             )
             clipnorm = float(scratch.get('clipnorm', 1.0))
             self.model.compile(
-                optimizer=tf.keras.optimizers.Adam(
-                    learning_rate=initial_lr, clipnorm=clipnorm
-                ),
+                optimizer=self._build_optimizer(initial_lr, clipnorm=clipnorm, phase_conf=scratch),
                 loss=get_loss(self.config),
                 metrics=metrics,
             )
@@ -120,10 +118,11 @@ class Trainer:
         logger.info("=" * 60)
 
         self.base_model.trainable = False
-        phase1_lr = float(self.config.get('phase1', {}).get('learning_rate', 3e-4))
+        phase1_conf = self.config.get('phase1', {})
+        phase1_lr = float(phase1_conf.get('learning_rate', 3e-4))
 
         self.model.compile(
-            optimizer=tf.keras.optimizers.Adam(learning_rate=phase1_lr, clipnorm=1.0),
+            optimizer=self._build_optimizer(phase1_lr, clipnorm=1.0, phase_conf=phase1_conf),
             loss=get_loss(self.config),
             metrics=metrics
         )
@@ -163,9 +162,10 @@ class Trainer:
         # Recompilar siempre tras cambiar trainable
         metrics_p2 = self._build_metrics(mel_class_index)
         self.model.compile(
-            optimizer=tf.keras.optimizers.Adam(
-                learning_rate=self._phase2_learning_rate(phase2_conf, train_ds),
+            optimizer=self._build_optimizer(
+                self._phase2_learning_rate(phase2_conf, train_ds),
                 clipnorm=1.0,
+                phase_conf=phase2_conf,
             ),
             loss=get_loss(self.config),
             metrics=metrics_p2
@@ -215,9 +215,10 @@ class Trainer:
 
         metrics_p2 = self._build_metrics(mel_class_index)
         self.model.compile(
-            optimizer=tf.keras.optimizers.Adam(
-                learning_rate=self._phase2_learning_rate(phase2_conf, train_ds),
+            optimizer=self._build_optimizer(
+                self._phase2_learning_rate(phase2_conf, train_ds),
                 clipnorm=1.0,
+                phase_conf=phase2_conf,
             ),
             loss=get_loss(self.config),
             metrics=metrics_p2
@@ -307,10 +308,37 @@ class Trainer:
             "bn_frozen_layers": bn_frozen_count,
         }
 
+    def _build_optimizer(
+        self,
+        learning_rate: float,
+        clipnorm: float = 1.0,
+        phase_conf: dict | None = None,
+    ) -> tf.keras.optimizers.Optimizer:
+        phase_conf = phase_conf or {}
+        opt_name = str(
+            phase_conf.get('optimizer', self.config.get('optimizer', 'adam'))
+        ).lower()
+        weight_decay = float(
+            phase_conf.get('weight_decay', self.config.get('weight_decay', 0.0))
+        )
+        if opt_name == 'adamw' or weight_decay > 0.0:
+            return tf.keras.optimizers.AdamW(
+                learning_rate=learning_rate,
+                weight_decay=weight_decay,
+                clipnorm=clipnorm,
+            )
+        return tf.keras.optimizers.Adam(
+            learning_rate=learning_rate,
+            clipnorm=clipnorm,
+        )
+
     def _build_metrics(self, mel_class_index: int = None) -> list:
-        metrics = [
-            tf.keras.metrics.SparseCategoricalAccuracy(name='accuracy')
-        ]
+        acc_metric = (
+            tf.keras.metrics.CategoricalAccuracy(name='accuracy')
+            if is_one_hot_loss(self.config)
+            else tf.keras.metrics.SparseCategoricalAccuracy(name='accuracy')
+        )
+        metrics = [acc_metric]
         if mel_class_index is not None:
             metrics.append(
                 SparseClassRecall(
@@ -322,7 +350,7 @@ class Trainer:
 
 
 class SparseClassRecall(tf.keras.metrics.Metric):
-    """Recall para una clase específica con etiquetas sparse (enteros)."""
+    """Recall para una clase específica con etiquetas sparse (enteros) o one-hot."""
 
     def __init__(self, class_id: int = 4, name: str = 'sparse_class_recall', **kwargs):
         super().__init__(name=name, **kwargs)
@@ -335,8 +363,12 @@ class SparseClassRecall(tf.keras.metrics.Metric):
         )
 
     def update_state(self, y_true, y_pred, sample_weight=None):
-        y_true = tf.cast(tf.reshape(y_true, [-1]), tf.int32)
-        y_true_binary = tf.cast(tf.equal(y_true, self.class_id), tf.float32)
+        y_true_t = tf.convert_to_tensor(y_true)
+        if y_true_t.shape.rank == 2 and (y_true_t.shape[-1] is None or y_true_t.shape[-1] > 1):
+            y_true_idx = tf.cast(tf.argmax(y_true_t, axis=-1), tf.int32)
+        else:
+            y_true_idx = tf.cast(tf.reshape(y_true_t, [-1]), tf.int32)
+        y_true_binary = tf.cast(tf.equal(y_true_idx, self.class_id), tf.float32)
         y_pred_binary = tf.cast(
             tf.equal(tf.argmax(y_pred, axis=-1), self.class_id), tf.float32
         )

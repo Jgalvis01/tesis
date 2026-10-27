@@ -416,8 +416,11 @@ def _collect_predictions(model, dataset, tta):
     for batch in dataset:
         inputs, target = batch[:2]
         probabilities.append(_predict(model, inputs, tta))
-        labels.extend(target.numpy())
-    return np.asarray(labels), np.concatenate(probabilities, axis=0)
+        t_np = target.numpy()
+        if t_np.ndim == 2 and t_np.shape[-1] > 1:
+            t_np = np.argmax(t_np, axis=-1)
+        labels.extend(t_np)
+    return np.asarray(labels, dtype=np.int32), np.concatenate(probabilities, axis=0)
 
 
 def _specificity_by_class(cm):

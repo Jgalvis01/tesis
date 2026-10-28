@@ -1,0 +1,118 @@
+{
+    "run_id": "cnn_bilstm/seed44",
+    "timestamp": "2026-10-27T21:14:53.284870",
+    "git_commit": "5efd64ff732b1b953ee1deba2c308983c7d06128",
+    "split_hash": "3b381ef6037192fa",
+    "protocol": "random",
+    "recipe": "scratch_v1",
+    "seed": 44,
+    "versions": {
+        "python": "3.12.3",
+        "tensorflow": "2.21.0",
+        "keras": "3.15.1",
+        "driver": "580.178.04"
+    },
+    "parameters": {
+        "total": 2982343,
+        "trainable": 2980871
+    },
+    "total_params": 2982343,
+    "trainable_params": 2980871,
+    "checkpoint_path": "/home/invitado/Escritorio/tesisGalvis/tesis/training/experiments/suite_paper_A_v1/cnn_bilstm/seed44/last_model.keras",
+    "config": {
+        "recipe_name": "scratch_v1",
+        "dataset": "ham10000",
+        "data_mode": "auto",
+        "data_dir": "/home/invitado/Escritorio/tesisGalvis/tesis/preprocessing/data/processed/ham10000",
+        "metadata_csv": "/home/invitado/Escritorio/tesisGalvis/archive/HAM10000_metadata.csv",
+        "cache_in_memory": true,
+        "architecture": "cnn_bilstm",
+        "input_shape": [
+            224,
+            224,
+            3
+        ],
+        "clinical_features": {
+            "enabled": false,
+            "n_clinical": 0,
+            "csv": "features/abcd_features.csv",
+            "scaler": "features/abcd_scaler_seed42.joblib"
+        },
+        "loss": "sparse_categorical_crossentropy",
+        "scratch": {
+            "learning_rate": 0.001,
+            "clipnorm": 1.0,
+            "lr_schedule": "cosine_warmup",
+            "lr_start": 1e-05,
+            "lr_peak": 0.001,
+            "lr_end": 1e-05,
+            "warmup_epochs": 3,
+            "epochs": 100,
+            "patience": 20,
+            "min_epochs": 30,
+            "start_from_epoch": 30
+        },
+        "phase2": {
+            "enabled": false
+        },
+        "batch_size": 64,
+        "max_epochs": 100,
+        "class_weights": {
+            "mode": "sqrt_balanced"
+        },
+        "seed": 44,
+        "split": {
+            "protocol": "random",
+            "csv": "/home/invitado/Escritorio/tesisGalvis/tesis/training/splits/ham10000_random_seed42.csv",
+            "seed": 42,
+            "train_size": 0.7,
+            "val_size": 0.15
+        },
+        "augmentation_online": {
+            "flip": "horizontal_and_vertical",
+            "rotation_deg": 20,
+            "zoom": 0.1,
+            "brightness": 0.15,
+            "contrast": 0.15,
+            "fill_mode": "reflect"
+        },
+        "callbacks": {
+            "early_stopping": {
+                "monitor": "val_macro_f1",
+                "mode": "max",
+                "patience": 20,
+                "min_delta": 0.001,
+                "min_epochs": 30,
+                "start_from_epoch": 30
+            },
+            "checkpoint": {
+                "monitor": "val_macro_f1",
+                "mode": "max"
+            },
+            "csv_logger": true,
+            "tensorboard": true
+        },
+        "mixed_precision": "true",
+        "experiments_dir": "/home/invitado/Escritorio/tesisGalvis/tesis/training/experiments/suite_paper_A_v1/cnn_bilstm",
+        "verbose": 2
+    },
+    "label_map": {
+        "akiec": 0,
+        "bcc": 1,
+        "bkl": 2,
+        "df": 3,
+        "mel": 4,
+        "nv": 5,
+        "vasc": 6
+    },
+    "hardware": {
+        "gpu_names": [
+            "NVIDIA RTX A4000"
+        ],
+        "mixed_precision": true,
+        "driver_version": "580.178.04"
+    },
+    "best_checkpoint_path": "/home/invitado/Escritorio/tesisGalvis/tesis/training/experiments/suite_paper_A_v1/cnn_bilstm/seed44/best_model.keras",
+    "sec_per_epoch": 17.472052372376968,
+    "elapsed_sec": 1068.2152347270003
+}

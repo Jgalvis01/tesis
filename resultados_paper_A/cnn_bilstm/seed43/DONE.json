@@ -1,0 +1,32 @@
+{
+  "arch": "cnn_bilstm",
+  "run_subdir": "cnn_bilstm",
+  "seed": 43,
+  "recipe": "scratch_v1",
+  "protocol": "random",
+  "completed_at": "2026-10-27T20:46:08.595527",
+  "git_commit": "5efd64ff732b1b953ee1deba2c308983c7d06128",
+  "split_hash": "3b381ef6037192fa",
+  "checkpoint_path": "/home/invitado/Escritorio/tesisGalvis/tesis/training/experiments/suite_paper_A_v1/cnn_bilstm/seed43/last_model.keras",
+  "best_checkpoint_path": "/home/invitado/Escritorio/tesisGalvis/tesis/training/experiments/suite_paper_A_v1/cnn_bilstm/seed43/best_model.keras",
+  "total_params": 2982343,
+  "trainable_params": 2980871,
+  "sec_per_epoch": 17.59991121925353,
+  "elapsed_sec": 1252.2465602440002,
+  "val_last_epoch": {
+    "accuracy": 0.7716378162450066,
+    "balanced_accuracy": 0.627562367560911,
+    "macro_f1": 0.619262830125998,
+    "mel_recall": 0.32934131736526945,
+    "mel_auc": 0.8592836798313486,
+    "macro_auc_ovr": 0.9364140667949682
+  },
+  "val_best_ckpt": {
+    "accuracy": 0.7876165113182424,
+    "balanced_accuracy": 0.6519703426522592,
+    "macro_f1": 0.6455143441680375,
+    "mel_recall": 0.4311377245508982,
+    "mel_auc": 0.8633833456682142,
+    "macro_auc_ovr": 0.9423414285465205
+  }
+}

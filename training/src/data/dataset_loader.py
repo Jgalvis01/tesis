@@ -31,7 +31,7 @@ _FORBIDDEN_SEGMENTS = ('raw', 'aug' + 'mented')
 
 
 def validate_processed_path(path_like: str | Path) -> Path:
-    """Verifica que una ruta provenga de processed/ y no contenga segmentos prohibidos."""
+    """Verifica que una ruta provenga de processed/ (o processed_384/) y no contenga segmentos prohibidos."""
     p = Path(path_like)
     lower_str = str(p).lower()
     lower_parts = {part.lower() for part in p.parts}
@@ -39,11 +39,42 @@ def validate_processed_path(path_like: str | Path) -> Path:
         raise ValueError(
             f"Ruta prohibida detectada (no se permite 'raw' ni variantes offline): {p}"
         )
-    if 'processed' not in lower_parts:
+    if not any(part == 'processed' or part.startswith('processed_') for part in lower_parts):
         raise ValueError(
-            f"El loader solo permite leer desde 'processed/'. Ruta recibida: {p}"
+            f"El loader solo permite leer desde 'processed/' o 'processed_<size>/'. Ruta recibida: {p}"
         )
     return p
+
+
+def get_available_ram_gb(config: dict | None = None) -> float:
+    """Retorna la memoria RAM libre/disponible en GiB (lee /proc/meminfo en Linux)."""
+    if config and '_simulated_free_ram_gb' in config and config['_simulated_free_ram_gb'] is not None:
+        return float(config['_simulated_free_ram_gb'])
+    try:
+        meminfo = Path('/proc/meminfo').read_text(encoding='utf-8')
+        avail_kb = None
+        free_kb = None
+        for line in meminfo.splitlines():
+            if line.startswith('MemAvailable:'):
+                avail_kb = float(line.split()[1])
+                break
+            if line.startswith('MemFree:'):
+                free_kb = float(line.split()[1])
+        kb = avail_kb if avail_kb is not None else free_kb
+        if kb is not None:
+            return kb / (1024.0 * 1024.0)
+    except Exception:
+        pass
+    return 16.0
+
+
+def _swap_processed_segment(path_obj: Path, target_segment: str = 'processed_384') -> Path:
+    parts = list(path_obj.parts)
+    for i, part in enumerate(parts):
+        if part.lower() == 'processed':
+            parts[i] = target_segment
+            return Path(*parts)
+    return path_obj
 
 
 class DatasetLoader:
@@ -54,14 +85,30 @@ class DatasetLoader:
     def __init__(self, config: dict, preprocess_fn: Callable):
         self.config = config
         self.preprocess_fn = preprocess_fn
-        self.input_shape = tuple(config.get('input_shape', [224, 224, 3]))
+        if 'input_size' in config and config['input_size'] is not None:
+            self.input_size = int(config['input_size'])
+            self.input_shape = (self.input_size, self.input_size, 3)
+        else:
+            self.input_shape = tuple(config.get('input_shape', [224, 224, 3]))
+            self.input_size = int(self.input_shape[0])
 
         raw_data_dir = os.environ.get('DATA_DIR', config.get('data_dir', ''))
+        if not raw_data_dir and self.input_size == 384:
+            raw_data_dir = str(
+                Path(__file__).resolve().parents[3] / 'preprocessing' / 'data' / 'processed_384' / 'ham10000'
+            )
         if not raw_data_dir:
             raise ValueError("data_dir es obligatorio en la configuración.")
         validate_processed_path(raw_data_dir)
-        self.data_dir = Path(raw_data_dir).resolve()
+        resolved_dir = Path(raw_data_dir).resolve()
+        if self.input_size == 384 and 'processed_384' not in {p.lower() for p in resolved_dir.parts}:
+            cand_384 = _swap_processed_segment(resolved_dir, 'processed_384')
+            if cand_384 != resolved_dir and (cand_384.exists() or not resolved_dir.exists()):
+                resolved_dir = cand_384
+        self.data_dir = resolved_dir
         validate_processed_path(self.data_dir)
+        self.cache_mode = 'none'
+        self.cache_file = None
 
         self.metadata_csv = Path(
             os.environ.get('METADATA_CSV', config.get('metadata_csv', ''))
@@ -321,7 +368,24 @@ class DatasetLoader:
         stages = []
         # 1. cache
         if self.config.get('cache_in_memory', True):
-            ds = ds.cache()
+            avail_ram_gb = get_available_ram_gb(self.config)
+            min_ram_gb = float(self.config.get('min_free_ram_gb', 8.0))
+            if avail_ram_gb < min_ram_gb:
+                default_cache_dir = Path(__file__).resolve().parents[2] / 'cache'
+                cache_dir = Path(self.config.get('cache_dir', default_cache_dir))
+                cache_dir.mkdir(parents=True, exist_ok=True)
+                cache_file = str(cache_dir / f"{split_name}_{self.input_size}")
+                logger.info(
+                    f"RAM libre ({avail_ram_gb:.2f} GB) < {min_ram_gb:.1f} GB: "
+                    f"usando cache en disco ({cache_file})"
+                )
+                ds = ds.cache(cache_file)
+                self.cache_mode = 'disk'
+                self.cache_file = cache_file
+            else:
+                ds = ds.cache()
+                self.cache_mode = 'memory'
+                self.cache_file = None
         stages.append('cache')
 
         # 2. shuffle (solo train)

@@ -45,6 +45,7 @@ Thumbs.db
 # Training Experiments & Model Artifacts
 training/experiments/**
 !training/experiments/.gitkeep
+training/cache/
 *.keras
 *.npy
 *.h5

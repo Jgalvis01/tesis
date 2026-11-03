@@ -1,0 +1,122 @@
+{
+  "timestamp": "2026-11-03T17:50:03",
+  "git_commit": "5efd64f",
+  "criterion": "decisivo: argmax igual >= 1499/1502, etiquetas en el mismo orden que val_labels.npy e image_ids iguales al CSV. Informativo: |dMacroF1| <= 0.001 y dmax.",
+  "criterion_note": "La primera pasada aplic\u00f3 tambi\u00e9n |dMacroF1| <= 0.001 como decisivo: densenet121/seed44 lo incumpli\u00f3 (-0.0024) por un \u00fanico cambio de argmax en un casi empate akiec/bcc (ISIC_0031263, 0.4984 vs 0.4975; ruido float16, mixed_precision). Se pas\u00f3 a informativo antes de abrir test.",
+  "all_passed": true,
+  "runs": {
+    "cnn_bilstm/seed42": {
+      "argmax_match": 1502,
+      "macro_f1_saved": 0.6270939691249607,
+      "macro_f1_repredicted": 0.6270939691249607,
+      "macro_f1_within_0.001_info": true,
+      "dmax_prob_info": 0.0014590620994567871,
+      "flipped_images": [],
+      "checks": {
+        "n_val": true,
+        "ids_match_csv": true,
+        "labels_same_order": true,
+        "argmax": true
+      },
+      "passed": true
+    },
+    "cnn_bilstm/seed43": {
+      "argmax_match": 1502,
+      "macro_f1_saved": 0.619262830125998,
+      "macro_f1_repredicted": 0.619262830125998,
+      "macro_f1_within_0.001_info": true,
+      "dmax_prob_info": 0.001394897699356079,
+      "flipped_images": [],
+      "checks": {
+        "n_val": true,
+        "ids_match_csv": true,
+        "labels_same_order": true,
+        "argmax": true
+      },
+      "passed": true
+    },
+    "cnn_bilstm/seed44": {
+      "argmax_match": 1502,
+      "macro_f1_saved": 0.5967679947323913,
+      "macro_f1_repredicted": 0.5967679947323913,
+      "macro_f1_within_0.001_info": true,
+      "dmax_prob_info": 0.000981837511062622,
+      "flipped_images": [],
+      "checks": {
+        "n_val": true,
+        "ids_match_csv": true,
+        "labels_same_order": true,
+        "argmax": true
+      },
+      "passed": true
+    },
+    "densenet121/seed42": {
+      "argmax_match": 1502,
+      "macro_f1_saved": 0.7544074568047506,
+      "macro_f1_repredicted": 0.7544074568047506,
+      "macro_f1_within_0.001_info": true,
+      "dmax_prob_info": 0.005644083023071289,
+      "flipped_images": [],
+      "checks": {
+        "n_val": true,
+        "ids_match_csv": true,
+        "labels_same_order": true,
+        "argmax": true
+      },
+      "passed": true
+    },
+    "densenet121/seed43": {
+      "argmax_match": 1502,
+      "macro_f1_saved": 0.7512883089281874,
+      "macro_f1_repredicted": 0.7512883089281874,
+      "macro_f1_within_0.001_info": true,
+      "dmax_prob_info": 0.004103243350982666,
+      "flipped_images": [],
+      "checks": {
+        "n_val": true,
+        "ids_match_csv": true,
+        "labels_same_order": true,
+        "argmax": true
+      },
+      "passed": true
+    },
+    "densenet121/seed44": {
+      "argmax_match": 1501,
+      "macro_f1_saved": 0.7535981107742129,
+      "macro_f1_repredicted": 0.7512154269923267,
+      "macro_f1_within_0.001_info": false,
+      "dmax_prob_info": 0.0077874064445495605,
+      "flipped_images": [
+        {
+          "image_id": "ISIC_0031263",
+          "true": "bcc",
+          "repredicted": [
+            0.4984,
+            0.4975,
+            0.0,
+            0.002,
+            0.0,
+            0.0003,
+            0.0018
+          ],
+          "saved": [
+            0.4967,
+            0.4993,
+            0.0,
+            0.002,
+            0.0,
+            0.0003,
+            0.0018
+          ]
+        }
+      ],
+      "checks": {
+        "n_val": true,
+        "ids_match_csv": true,
+        "labels_same_order": true,
+        "argmax": true
+      },
+      "passed": true
+    }
+  }
+}

@@ -18,6 +18,8 @@ from src.models import (
     mobilenetv3_builder,
     densenet121_bilstm_builder,
     cnn_bilstm_builder,
+    efficientnetv2s_builder,
+    convnext_tiny_builder,
 )
 from src.training.trainer import Trainer
 from src.utils.seeds import fix_seeds
@@ -142,3 +144,66 @@ def test_overfit_64_images_all_architectures(arch_name):
     assert best_acc >= 0.95, (
         f"{arch_name}: no alcanzó accuracy >= 0.95 en <= 50 épocas (max={best_acc:.4f}, final_loss={losses[-1]:.4f})"
     )
+
+
+BUILDERS_384 = {
+    "efficientnetv2s": (efficientnetv2s_builder, 1e-4),
+    "convnext_tiny": (convnext_tiny_builder, 1e-4),
+}
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("arch_name", list(BUILDERS_384.keys()))
+def test_overfit_64_images_384_new_architectures(arch_name):
+    """
+    Adenda v6.0 §3:
+    Sobreajuste de 64 imágenes de train a 384x384 con accuracy >= 0.95 para efficientnetv2s y convnext_tiny.
+    """
+    tf.keras.backend.clear_session()
+    fix_seeds(42)
+
+    builder, lr = BUILDERS_384[arch_name]
+    training_dir = Path(__file__).resolve().parents[1]
+    data_dir_384 = (training_dir / "../preprocessing/data/processed_384/ham10000").resolve()
+
+    train_df, cfg = _load_64_train_df()
+    train_df["path"] = train_df["image_id"].map(lambda i: str(data_dir_384 / f"{i}.png"))
+    cfg["data_dir"] = str(data_dir_384)
+    cfg["input_size"] = 384
+
+    loader = DatasetLoader(cfg, preprocess_fn=builder.get_preprocess_fn())
+    loader.label_map = {cls: idx for idx, cls in enumerate(CLASS_ORDER)}
+    ds = loader._build_dataset(
+        train_df,
+        batch_size=16,
+        shuffle=False,
+        augment=False,
+        sample_weights=None,
+        split_name="train_overfit64_384",
+    )
+
+    model = builder.build((384, 384, 3), 7)
+    base = builder.get_base_model(model)
+    trainer = Trainer(model, base, cfg, builder)
+    trainer._selective_unfreeze("all_except_bn", bn_trainable=False)
+
+    model.compile(
+        optimizer=tf.keras.optimizers.Adam(learning_rate=lr, clipnorm=1.0),
+        loss=tf.keras.losses.SparseCategoricalCrossentropy(),
+        metrics=[tf.keras.metrics.SparseCategoricalAccuracy(name="accuracy")],
+    )
+
+    history = model.fit(
+        ds,
+        epochs=50,
+        callbacks=[_StopAtTargetAcc(0.95)],
+        verbose=0,
+    )
+
+    accs = [float(a) for a in history.history["accuracy"]]
+    losses = [float(l) for l in history.history["loss"]]
+    best_acc = max(accs)
+    assert best_acc >= 0.95, (
+        f"{arch_name} (384): no alcanzó accuracy >= 0.95 en <= 50 épocas (max={best_acc:.4f}, final_loss={losses[-1]:.4f})"
+    )
+

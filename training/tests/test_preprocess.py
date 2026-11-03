@@ -15,6 +15,8 @@ from src.models import (
     mobilenetv3_builder,
     densenet121_bilstm_builder,
     cnn_bilstm_builder,
+    efficientnetv2s_builder,
+    convnext_tiny_builder,
 )
 
 
@@ -62,4 +64,14 @@ def test_cnn_bilstm_per_image_standardization():
         img = out[i]
         assert abs(float(img.mean())) < 1e-4
         assert abs(float(img.std()) - 1.0) < 1e-3
+
+
+def test_efficientnetv2s_and_convnext_tiny_preprocess_identity_range():
+    batch = _extreme_batch()
+    for builder in (efficientnetv2s_builder, convnext_tiny_builder):
+        out = builder.get_preprocess_fn()(tf.identity(batch)).numpy()
+        assert np.isclose(out.min(), 0.0, atol=1e-5)
+        assert np.isclose(out.max(), 255.0, atol=1e-5)
+        np.testing.assert_allclose(out, batch.numpy(), rtol=1e-6, atol=1e-6)
+
 

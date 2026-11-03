@@ -264,6 +264,11 @@ class Trainer:
             for layer in self.base_model.layers:
                 is_bn = isinstance(layer, tf.keras.layers.BatchNormalization)
                 layer.trainable = bool(bn_trainable or not is_bn)
+                if hasattr(layer, "layers"):
+                    for sub in layer.layers:
+                        sub.trainable = bool(
+                            bn_trainable or not isinstance(sub, tf.keras.layers.BatchNormalization)
+                        )
                 if layer.trainable:
                     unfrozen_count += 1
                 else:

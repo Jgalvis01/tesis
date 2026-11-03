@@ -56,6 +56,7 @@ def _build_registry():
     from src.models import (
         resnet50_builder, densenet121_builder, mobilenetv3_builder,
         cnn_bilstm_builder, densenet121_bilstm_builder,
+        efficientnetv2s_builder, convnext_tiny_builder,
     )
 
     registry = ModelRegistry()
@@ -64,6 +65,8 @@ def _build_registry():
     registry.register('mobilenetv3', mobilenetv3_builder)
     registry.register('cnn_bilstm', cnn_bilstm_builder)
     registry.register('densenet121_bilstm', densenet121_bilstm_builder)
+    registry.register('efficientnetv2s', efficientnetv2s_builder)
+    registry.register('convnext_tiny', convnext_tiny_builder)
 
     return registry
 
@@ -165,7 +168,8 @@ def run_training(args, config: dict, logger: logging.Logger):
         base_model = builder.get_base_model(model)
         run_id = resume_dir.name
     else:
-        input_shape = tuple(config.get('input_shape', [224, 224, 3]))
+        input_shape = loader.input_shape
+        config['input_shape'] = list(input_shape)
         n_clinical = int(config.get('clinical_features', {}).get('n_clinical', 0))
         if config.get('clinical_features', {}).get('enabled', False):
             n_clinical = 12

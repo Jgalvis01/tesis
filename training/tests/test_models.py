@@ -19,6 +19,8 @@ from src.models import (
     mobilenetv3_builder,
     densenet121_bilstm_builder,
     cnn_bilstm_builder,
+    efficientnetv2s_builder,
+    convnext_tiny_builder,
 )
 from src.training.trainer import (
     Trainer,
@@ -109,4 +111,66 @@ def test_all_5_architectures_forward_mixed_precision_and_tokens(arch_name):
             assert 2_800_000 <= total <= 3_200_000, f"cnn_bilstm params fuera de rango (~2.98M): {total}"
     finally:
         tf.keras.mixed_precision.set_global_policy(orig_policy)
+
+
+@pytest.mark.parametrize(
+    "arch_name,builder",
+    [
+        ("efficientnetv2s", efficientnetv2s_builder),
+        ("convnext_tiny", convnext_tiny_builder),
+    ],
+)
+def test_new_384_architectures_forward_and_norm_freezing(arch_name, builder):
+    """
+    Adenda v6.0 §3:
+    - Forward (2, 7) a 384x384 en CPU con salida float32 bajo mixed precision.
+    - En Fase 2: efficientnetv2s congela BatchNormalization; convnext_tiny congela solo BatchNorm
+      y mantiene entrenables todas sus LayerNormalization.
+    """
+    from train import _build_registry
+
+    reg = _build_registry()
+    assert reg.get(arch_name) is builder
+
+    orig_policy = tf.keras.mixed_precision.global_policy()
+    try:
+        tf.keras.mixed_precision.set_global_policy("mixed_float16")
+        model = builder.build((384, 384, 3), 7)
+        base = builder.get_base_model(model)
+
+        x = tf.random.uniform((2, 384, 384, 3), minval=0.0, maxval=255.0, dtype=tf.float32)
+        x_prep = builder.get_preprocess_fn()(x)
+        y = model(x_prep, training=False)
+
+        assert y.shape == (2, 7), f"{arch_name}: shape esperado (2, 7), obtenido {y.shape}"
+        assert y.dtype == tf.float32, f"{arch_name}: salida debe ser float32"
+        np.testing.assert_allclose(tf.reduce_sum(y, axis=-1).numpy(), [1.0, 1.0], rtol=1e-5, atol=1e-5)
+
+        trainer = Trainer(model, base, {}, builder)
+        base.trainable = False
+        trainer._selective_unfreeze(builder.get_unfreeze_prefix(), bn_trainable=False)
+
+        actual = count_trainable_params(model)
+        expected = compute_expected_phase2_trainable_params(model, base, bn_trainable=False)
+        assert actual == expected
+
+        if arch_name == "convnext_tiny":
+            ln_layers = [
+                l for l in base.layers if isinstance(l, tf.keras.layers.LayerNormalization)
+            ] + [
+                sub
+                for l in base.layers
+                if hasattr(l, "layers")
+                for sub in l.layers
+                if isinstance(sub, tf.keras.layers.LayerNormalization)
+            ]
+            assert len(ln_layers) > 0
+            assert all(l.trainable for l in ln_layers), "Todas las LayerNorm de ConvNeXtTiny deben ser entrenables en Fase 2"
+        else:
+            bn_layers = [l for l in base.layers if isinstance(l, tf.keras.layers.BatchNormalization)]
+            assert len(bn_layers) > 0
+            assert all(not l.trainable for l in bn_layers), "Todas las BatchNorm de EfficientNetV2S deben estar congeladas en Fase 2"
+    finally:
+        tf.keras.mixed_precision.set_global_policy(orig_policy)
+
 

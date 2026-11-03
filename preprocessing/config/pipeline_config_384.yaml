@@ -1,0 +1,29 @@
+dataset: "ham10000"  # ham10000, isic2019, ph2
+
+input_mode: "folder"  # folder or single_image
+
+image:
+  target_size: 384
+  aspect_ratio_strategy: "pad"  # resize, pad, crop
+
+preprocessing:
+  denoise:
+    active: true
+    median_kernel_size: 3
+    remove_hair: true
+  contrast:
+    active: true
+    apply_clahe: true
+    clahe_clip_limit: 2.0
+    illumination_correction: false
+  normalize:
+    active: false  # Se delega al DataLoader de entrenamiento por backbone
+    strategy: "none"
+  roi_segmentation:
+    active: false
+    method: "otsu"
+
+output:
+  format: "png"
+  output_dir: "data/processed_384/ham10000"
+  generate_manifest: true

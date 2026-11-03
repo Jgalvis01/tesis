@@ -26,9 +26,14 @@ class Orchestrator:
         # 1. Resize
         resize_conf = self.config.get('image', {})
         resize_stage = self.registry.get('resize')
+        raw_target_size = resize_conf.get('target_size', [224, 224])
+        if isinstance(raw_target_size, int):
+            target_size = (raw_target_size, raw_target_size)
+        else:
+            target_size = tuple(raw_target_size)
         result = resize_stage(
             result,
-            target_size=tuple(resize_conf.get('target_size', [224, 224])),
+            target_size=target_size,
             strategy=resize_conf.get('aspect_ratio_strategy', 'pad')
         )
 

@@ -70,6 +70,8 @@ def main():
     parser.add_argument('input', type=str, help='Ruta a una imagen o a una carpeta')
     parser.add_argument('--config', type=str, default='config/pipeline_config.yaml',
                         help='Ruta al archivo de configuración')
+    parser.add_argument('--output-dir', type=str, default=None,
+                        help='Directorio de salida opcional (por defecto data/processed/<dataset>)')
     parser.add_argument('--workers', type=int, default=-1,
                         help='Número de workers paralelos (-1 = todos los cores)')
     
@@ -122,7 +124,13 @@ def main():
             sys.exit(0)
         
         dataset_name = config.get('dataset', 'unknown_dataset')
-        output_dir = Path(f'data/processed/{dataset_name}')
+        cfg_out_dir = config.get('output', {}).get('output_dir')
+        if args.output_dir:
+            output_dir = Path(args.output_dir)
+        elif cfg_out_dir:
+            output_dir = Path(cfg_out_dir)
+        else:
+            output_dir = Path(f'data/processed/{dataset_name}')
         output_dir.mkdir(parents=True, exist_ok=True)
         
         n_workers = args.workers if args.workers != -1 else os.cpu_count()

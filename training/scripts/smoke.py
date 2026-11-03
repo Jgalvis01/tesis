@@ -8,6 +8,7 @@ import os
 import sys
 import json
 import time
+import argparse
 from pathlib import Path
 
 os.environ.setdefault("TF_CPP_MIN_LOG_LEVEL", "2")
@@ -27,6 +28,8 @@ from src.models import (
     mobilenetv3_builder,
     densenet121_bilstm_builder,
     cnn_bilstm_builder,
+    efficientnetv2s_builder,
+    convnext_tiny_builder,
 )
 from src.training.callbacks import ValMacroMetrics
 from src.training.trainer import Trainer, SparseClassRecall
@@ -41,6 +44,23 @@ ARCHITECTURES = [
     ("densenet121_bilstm", densenet121_bilstm_builder, 1e-4),
     ("cnn_bilstm", cnn_bilstm_builder, 5e-4),
 ]
+
+ARCHITECTURES_384 = [
+    ("densenet121", densenet121_builder, 1e-4),
+    ("mobilenetv3", mobilenetv3_builder, 1e-4),
+    ("efficientnetv2s", efficientnetv2s_builder, 1e-4),
+    ("convnext_tiny", convnext_tiny_builder, 1e-4),
+]
+
+ALL_ARCH_MAP = {
+    "densenet121": ("densenet121", densenet121_builder, 1e-4),
+    "resnet50": ("resnet50", resnet50_builder, 1e-4),
+    "mobilenetv3": ("mobilenetv3", mobilenetv3_builder, 1e-4),
+    "densenet121_bilstm": ("densenet121_bilstm", densenet121_bilstm_builder, 1e-4),
+    "cnn_bilstm": ("cnn_bilstm", cnn_bilstm_builder, 5e-4),
+    "efficientnetv2s": ("efficientnetv2s", efficientnetv2s_builder, 1e-4),
+    "convnext_tiny": ("convnext_tiny", convnext_tiny_builder, 1e-4),
+}
 
 
 def _stratified_sample(sub_df: pd.DataFrame, n_total: int, seed: int = 42) -> pd.DataFrame:
@@ -58,8 +78,9 @@ def _stratified_sample(sub_df: pd.DataFrame, n_total: int, seed: int = 42) -> pd
     return sampled.sample(frac=1.0, random_state=seed).head(n_total).reset_index(drop=True)
 
 
-def _prepare_subset_dfs(n_train: int = 256, n_val: int = 64):
-    data_dir = (TRAINING_DIR / "../preprocessing/data/processed/ham10000").resolve()
+def _prepare_subset_dfs(n_train: int = 256, n_val: int = 64, input_size: int = 224):
+    folder = "processed_384" if input_size == 384 else "processed"
+    data_dir = (TRAINING_DIR / f"../preprocessing/data/{folder}/ham10000").resolve()
     split_csv = TRAINING_DIR / "splits" / "ham10000_grouped_seed42.csv"
     df = pd.read_csv(split_csv)
     label_map = {cls: idx for idx, cls in enumerate(CLASS_ORDER)}
@@ -78,6 +99,8 @@ def _prepare_subset_dfs(n_train: int = 256, n_val: int = 64):
         "data_dir": str(data_dir),
         "metadata_csv": str((TRAINING_DIR / "../preprocessing/data/raw/ham10000/HAM10000_metadata.csv").resolve()),
         "split": {"csv": str(split_csv), "protocol": "grouped"},
+        "input_size": input_size,
+        "input_shape": [input_size, input_size, 3],
         "batch_size": 32,
         "seed": 42,
         "cache_in_memory": True,
@@ -87,13 +110,26 @@ def _prepare_subset_dfs(n_train: int = 256, n_val: int = 64):
 
 
 def main() -> int:
-    train_df, val_df, label_map, cfg = _prepare_subset_dfs(256, 64)
+    parser = argparse.ArgumentParser(description="Smoke test de arquitecturas")
+    parser.add_argument("--input-size", type=int, default=224, help="Resolución de entrada (224 o 384)")
+    parser.add_argument("--archs", type=str, default=None, help="Lista de arquitecturas separadas por coma")
+    args = parser.parse_args()
+
+    input_size = int(args.input_size)
+    if args.archs:
+        arch_list = [ALL_ARCH_MAP[a.strip()] for a in args.archs.split(",") if a.strip()]
+    elif input_size == 384:
+        arch_list = ARCHITECTURES_384
+    else:
+        arch_list = ARCHITECTURES
+
+    train_df, val_df, label_map, cfg = _prepare_subset_dfs(256, 64, input_size=input_size)
     setup_gpu(cfg)
 
     results = {}
     all_ok = True
 
-    for arch_name, builder, lr in ARCHITECTURES:
+    for arch_name, builder, lr in arch_list:
         tf.keras.backend.clear_session()
         fix_seeds(42)
         t0 = time.perf_counter()
@@ -116,7 +152,7 @@ def main() -> int:
             sample_weights=None, split_name="val"
         )
 
-        model = builder.build((224, 224, 3), len(label_map))
+        model = builder.build((input_size, input_size, 3), len(label_map))
         base = builder.get_base_model(model)
         if base is not None:
             # Probar en modo fine-tuning (all_except_bn) para validar flujo de gradientes completo
@@ -161,7 +197,8 @@ def main() -> int:
         if not loss_decreased:
             all_ok = False
 
-    out_path = TRAINING_DIR / "experiments" / "smoke_b14_results.json"
+    out_name = "smoke_384_results.json" if input_size == 384 else "smoke_b14_results.json"
+    out_path = TRAINING_DIR / "experiments" / out_name
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(json.dumps(results, indent=2), encoding="utf-8")
 
@@ -169,7 +206,7 @@ def main() -> int:
         print("SMOKE TEST FAILED", file=sys.stderr)
         return 1
 
-    print("SMOKE TEST PASSED (all 5 architectures)")
+    print(f"SMOKE TEST PASSED (all {len(arch_list)} architectures at {input_size}x{input_size})")
     return 0
 
 

@@ -1,0 +1,10 @@
+suite: main_v2_screen
+protocol: grouped
+seeds: [42]
+order: seed_major
+runs:
+  - {arch: densenet121,     recipe: pretrained_v2}
+  - {arch: mobilenetv3,     recipe: pretrained_v2}
+  - {arch: efficientnetv2s, recipe: pretrained_v2}
+  - {arch: convnext_tiny,   recipe: pretrained_v2}
+

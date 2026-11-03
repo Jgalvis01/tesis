@@ -146,7 +146,14 @@ def print_dry_run(suite_spec: dict, plan: list[dict]) -> None:
             f"-> experiments/suite_{suite_spec['suite']}/{subdir}/seed{item['seed']}/"
         )
     print("-" * 72)
-    print("Tiempo estimado total en RTX A4000 (15 corridas): ~3.0 - 4.0 horas")
+    suite_name = suite_spec.get("suite", "main_v1")
+    if suite_name == "main_v2_screen":
+        print(
+            f"Tiempo estimado total en RTX A4000 ({len(plan)} corridas a 384x384, batch_size=32): "
+            "~65 - 85 minutos (~1.1 - 1.4 horas)"
+        )
+    else:
+        print(f"Tiempo estimado total en RTX A4000 ({len(plan)} corridas): ~3.0 - 4.0 horas")
     print("=" * 72)
 
 
@@ -257,7 +264,8 @@ def execute_single_run(
     weight_mode = weight_cfg.get("mode", "sqrt_balanced") if isinstance(weight_cfg, dict) else "sqrt_balanced"
     class_weight_dict = compute_weights(y_train, weight_mode)
 
-    input_shape = tuple(config.get("input_shape", [224, 224, 3]))
+    input_shape = loader.input_shape
+    config["input_shape"] = list(input_shape)
     build_kwargs = {"n_clinical": 0} if "n_clinical" in inspect.signature(builder.build).parameters else {}
     model = builder.build(input_shape, n_classes, **build_kwargs)
     base_model = builder.get_base_model(model)
@@ -292,18 +300,58 @@ def execute_single_run(
     t_start = time.perf_counter()
     print(
         f"\n{'='*72}\n[START] arch={arch} | seed={seed} | recipe={recipe_name} "
+        f"| input={input_shape[0]} | batch_size={config.get('batch_size', 32)} "
         f"| {datetime.now().isoformat(timespec='seconds')}\n{'='*72}",
         flush=True,
     )
 
     trainer = Trainer(model, base_model, config, builder)
-    histories = trainer.train(
-        train_ds, val_ds,
-        callbacks_phase1=callbacks_p1,
-        callbacks_phase2=callbacks_p2,
-        class_weight_dict=class_weight_dict,
-        mel_class_index=mel_index,
-    )
+    try:
+        histories = trainer.train(
+            train_ds, val_ds,
+            callbacks_phase1=callbacks_p1,
+            callbacks_phase2=callbacks_p2,
+            class_weight_dict=class_weight_dict,
+            mel_class_index=mel_index,
+        )
+    except Exception as exc:
+        err_msg = str(exc).lower()
+        is_oom = isinstance(exc, tf.errors.ResourceExhaustedError) or (
+            "oom" in err_msg or "resourceexhausted" in err_msg or "out of memory" in err_msg
+        )
+        if is_oom and int(config.get("batch_size", 32)) > 16:
+            print(
+                f"[OOM FALLBACK] {arch} dio OOM con batch_size={config.get('batch_size')}; "
+                "reintentando con batch_size=16 (registrado en run_config.json)...",
+                flush=True,
+            )
+            tf.keras.backend.clear_session()
+            fix_seeds(seed)
+            config["oom_fallback_from_batch_size"] = int(config.get("batch_size", 32))
+            config["batch_size"] = 16
+            loader = DatasetLoader(config, preprocess_fn)
+            train_ds, val_ds, _ = loader.build()
+            model = builder.build(input_shape, n_classes, **build_kwargs)
+            base_model = builder.get_base_model(model)
+            callbacks_p1 = build_callbacks(
+                cb_p1_conf, p1_rel_id, experiments_dir=str(suite_dir / run_subdir),
+                val_ds=val_ds, y_val=y_val, mel_idx=mel_index
+            )
+            callbacks_p2 = build_callbacks(
+                cb_p2_conf, p2_rel_id, experiments_dir=str(suite_dir / run_subdir),
+                val_ds=val_ds, y_val=y_val, mel_idx=mel_index
+            )
+            t_start = time.perf_counter()
+            trainer = Trainer(model, base_model, config, builder)
+            histories = trainer.train(
+                train_ds, val_ds,
+                callbacks_phase1=callbacks_p1,
+                callbacks_phase2=callbacks_p2,
+                class_weight_dict=class_weight_dict,
+                mel_class_index=mel_index,
+            )
+        else:
+            raise
     elapsed_total = time.perf_counter() - t_start
 
     # Copiar logs por fase a nombres planos y fusionar en training_log.csv

@@ -179,6 +179,21 @@ def _compute_or_load_train1500_384(arch: str, run_dir: Path, cache_dir: Path) ->
     return _eval_with_weighted_f1(y_train_1500, probs, with_mel_curve=False)
 
 
+def val_support(y_val: np.ndarray) -> tuple[int, dict[str, int]]:
+    """N de val y soporte por clase calculados a partir de las etiquetas (nunca fijados a mano)."""
+    y = np.asarray(y_val, dtype=int)
+    counts = np.bincount(y, minlength=len(CLASS_ORDER))
+    return int(len(y)), {c: int(counts[i]) for i, c in enumerate(CLASS_ORDER)}
+
+
+def per_class_header(support: dict[str, int]) -> str:
+    return (
+        "| Modelo | "
+        + " | ".join(f"`{c}` (n={support[c]})" for c in CLASS_ORDER)
+        + " | **Macro-F1** | **Weighted-F1** |"
+    )
+
+
 def _load_single_run_metrics(suite_dir: Path, arch: str, seed: int, is_384: bool) -> dict:
     run_dir = suite_dir / arch / f"seed{seed}"
     done = json.loads((run_dir / "DONE.json").read_text(encoding="utf-8"))
@@ -206,9 +221,12 @@ def _load_single_run_metrics(suite_dir: Path, arch: str, seed: int, is_384: bool
         p_tr = np.load(cache_224)
         train_m = _eval_with_weighted_f1(y_tr, p_tr)
 
+    n_val, support = val_support(y_val)
     return {
         "arch": arch,
         "seed": seed,
+        "n_val": n_val,
+        "val_support": support,
         "recipe": done["recipe"],
         "input_size": 384 if is_384 else 224,
         "batch_size": run_cfg.get("batch_size", 32 if is_384 else 64),
@@ -241,13 +259,19 @@ def generate_screen_report() -> dict:
     )
     top2_archs = ranked_by_last_f1[:2]
 
+    supports = {(r["n_val"], tuple(r["val_support"].values())) for r in list(v2_runs.values()) + list(v1_runs.values())}
+    if len(supports) != 1:
+        raise RuntimeError(f"Las corridas no comparten las mismas etiquetas de val: {supports}")
+    n_val = v2_runs[SCREEN_ARCHS[0]]["n_val"]
+    support = v2_runs[SCREEN_ARCHS[0]]["val_support"]
+
     lines = [
         "# Cribado `main_v2_screen` (384×384, Validación) — Adenda v6.0",
         "",
         f"- **Fecha de generación:** {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}",
         f"- **Commit Git:** `{_get_git_head()}`",
         "- **Receta:** `pretrained_v2` (`input_size: 384`, `batch_size: 32`, dos fases, `cosine_warmup` 1e-5 → 5e-5 → 1e-6 en 40 épocas, `sqrt_balanced`, BN congeladas en Fase 2, `LayerNorm` entrenables en `convnext_tiny`).",
-        "- **Protocolo y semilla:** `grouped` (`ham10000_grouped_seed42.csv`, `seed=42`, `N_val = 1,419`).",
+        f"- **Protocolo y semilla:** `grouped` (`ham10000_grouped_seed42.csv`, `seed=42`, `N_val = {n_val:,}`).",
         "- **Estado del conjunto de test:** **INTACTO (0 lecturas de test)**.",
         "",
         "---",
@@ -296,7 +320,7 @@ def generate_screen_report() -> dict:
         "",
         "### 2.1 Última Época (`last_model.keras`)",
         "",
-        "| Modelo | `akiec` (n=43) | `bcc` (n=77) | `bkl` (n=151) | `df` (n=17) | `mel` (n=159) | `nv` (n=950) | `vasc` (n=22) | **Macro-F1** | **Weighted-F1** |",
+        per_class_header(support),
         "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
     ])
 
@@ -313,7 +337,7 @@ def generate_screen_report() -> dict:
         "",
         "### 2.2 Mejor Checkpoint (`best_model.keras`)",
         "",
-        "| Modelo | `akiec` (n=43) | `bcc` (n=77) | `bkl` (n=151) | `df` (n=17) | `mel` (n=159) | `nv` (n=950) | `vasc` (n=22) | **Macro-F1** | **Weighted-F1** |",
+        per_class_header(support),
         "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
     ])
 

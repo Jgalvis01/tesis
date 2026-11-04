@@ -3,7 +3,7 @@
 - **Fecha de generación:** 2026-11-03 21:02:35
 - **Commit Git:** `a98d439`
 - **Receta:** `pretrained_v2` (`input_size: 384`, `batch_size: 32`, dos fases, `cosine_warmup` 1e-5 → 5e-5 → 1e-6 en 40 épocas, `sqrt_balanced`, BN congeladas en Fase 2, `LayerNorm` entrenables en `convnext_tiny`).
-- **Protocolo y semilla:** `grouped` (`ham10000_grouped_seed42.csv`, `seed=42`, `N_val = 1,419`).
+- **Protocolo y semilla:** `grouped` (`ham10000_grouped_seed42.csv`, `seed=42`, `N_val = 1,431`).
 - **Estado del conjunto de test:** **INTACTO (0 lecturas de test)**.
 
 ---
@@ -34,7 +34,7 @@
 
 ### 2.1 Última Época (`last_model.keras`)
 
-| Modelo | `akiec` (n=43) | `bcc` (n=77) | `bkl` (n=151) | `df` (n=17) | `mel` (n=159) | `nv` (n=950) | `vasc` (n=22) | **Macro-F1** | **Weighted-F1** |
+| Modelo | `akiec` (n=47) | `bcc` (n=74) | `bkl` (n=157) | `df` (n=16) | `mel` (n=159) | `nv` (n=958) | `vasc` (n=20) | **Macro-F1** | **Weighted-F1** |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | `densenet121` | 0.6824 | 0.7904 | 0.6538 | 0.6154 | 0.5677 | 0.9187 | 0.9048 | **0.7333** | 0.8327 |
 | `mobilenetv3` | 0.6341 | 0.7582 | 0.7055 | 0.7500 | 0.5672 | 0.9279 | 0.9524 | **0.7565** | 0.8434 |
@@ -43,7 +43,7 @@
 
 ### 2.2 Mejor Checkpoint (`best_model.keras`)
 
-| Modelo | `akiec` (n=43) | `bcc` (n=77) | `bkl` (n=151) | `df` (n=17) | `mel` (n=159) | `nv` (n=950) | `vasc` (n=22) | **Macro-F1** | **Weighted-F1** |
+| Modelo | `akiec` (n=47) | `bcc` (n=74) | `bkl` (n=157) | `df` (n=16) | `mel` (n=159) | `nv` (n=958) | `vasc` (n=20) | **Macro-F1** | **Weighted-F1** |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | `densenet121` | 0.6739 | 0.7857 | 0.6810 | 0.6400 | 0.5791 | 0.9136 | 0.9048 | **0.7397** | 0.8332 |
 | `mobilenetv3` | 0.6575 | 0.7485 | 0.7031 | 0.8000 | 0.6033 | 0.9282 | 0.9500 | **0.7701** | 0.8481 |
@@ -163,3 +163,6 @@ Regla de decisión por umbral: predecir `mel` si $P(\text{mel}) \ge t$; en caso 
 - **Los dos modelos con mayor Macro-F1 de última época en `main_v2_screen` (384×384) son:** **`mobilenetv3`** (`Macro-F1 = 0.7565`) y **`efficientnetv2s`** (`Macro-F1 = 0.7485`).
 - **Los tres modelos seleccionados para `suite_main_v2` (semillas 43 y 44) son:** `mobilenetv3`, `efficientnetv2s` y `densenet121` (`convnext_tiny` queda fuera al ser último en Macro-F1 de última época).
 
+
+## Historial de cambios
+- **2026-11-04:** Errata: `N_val` corregido de 1,419 a **1,431** y soporte por clase de las tablas 2.1 y 2.2 corregido a los recuentos reales de val (`akiec` 47, `bcc` 74, `bkl` 157, `df` 16, `mel` 159, `nv` 958, `vasc` 20). Los valores anteriores estaban fijados a mano en `report_main_v2_screen.py` y no correspondían a ninguna partición; ahora se calculan a partir de `val_labels.npy`. Las métricas no cambian: siempre se calcularon sobre las 1,431 imágenes.

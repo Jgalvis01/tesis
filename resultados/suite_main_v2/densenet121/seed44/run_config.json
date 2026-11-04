@@ -1,0 +1,138 @@
+{
+    "run_id": "densenet121/seed44",
+    "timestamp": "2026-11-03T23:25:35.130159",
+    "git_commit": "f630e72dd376ede640ff0d9a5b6098cdc7630fba",
+    "split_hash": "6fe64fac8a2a80c1",
+    "protocol": "grouped",
+    "recipe": "pretrained_v2",
+    "seed": 44,
+    "versions": {
+        "python": "3.12.3",
+        "tensorflow": "2.21.0",
+        "keras": "3.15.1",
+        "driver": "580.178.04"
+    },
+    "parameters": {
+        "total": 7301703,
+        "trainable": 7134407
+    },
+    "total_params": 7301703,
+    "trainable_params": 7134407,
+    "checkpoint_path": "/home/invitado/Escritorio/tesisGalvis/tesis/training/experiments/suite_main_v2/densenet121/seed44/last_model.keras",
+    "config": {
+        "recipe_name": "pretrained_v2",
+        "dataset": "ham10000",
+        "data_mode": "auto",
+        "data_dir": "/home/invitado/Escritorio/tesisGalvis/tesis/preprocessing/data/processed_384/ham10000",
+        "metadata_csv": "/home/invitado/Escritorio/tesisGalvis/archive/HAM10000_metadata.csv",
+        "cache_in_memory": true,
+        "architecture": "densenet121",
+        "input_size": 384,
+        "input_shape": [
+            384,
+            384,
+            3
+        ],
+        "clinical_features": {
+            "enabled": false,
+            "n_clinical": 0,
+            "csv": "features/abcd_features.csv",
+            "scaler": "features/abcd_scaler_seed42.joblib"
+        },
+        "loss": "sparse_categorical_crossentropy",
+        "phase1": {
+            "learning_rate": 0.0003,
+            "patience": 5,
+            "epochs": 15,
+            "rlr_patience": 6,
+            "rlr_factor": 0.5
+        },
+        "scratch": {
+            "learning_rate": 0.001,
+            "epochs": 100,
+            "patience": 20
+        },
+        "phase2": {
+            "enabled": true,
+            "learning_rate": 0.0001,
+            "bn_trainable": false,
+            "lr_schedule": "cosine_warmup",
+            "patience": 15,
+            "min_epochs": 20,
+            "start_from_epoch": 20,
+            "epochs": 40,
+            "rlr_patience": 4,
+            "rlr_factor": 0.3,
+            "lr_start": 1e-05,
+            "lr_peak": 5e-05,
+            "lr_end": 1e-06,
+            "warmup_epochs": 2
+        },
+        "batch_size": 32,
+        "max_epochs": 100,
+        "class_weights": {
+            "mode": "sqrt_balanced"
+        },
+        "seed": 44,
+        "split": {
+            "protocol": "grouped",
+            "csv": "/home/invitado/Escritorio/tesisGalvis/tesis/training/splits/ham10000_grouped_seed42.csv",
+            "seed": 42,
+            "train_size": 0.7,
+            "val_size": 0.15
+        },
+        "augmentation_online": {
+            "flip": "horizontal_and_vertical",
+            "rotation_deg": 20,
+            "zoom": 0.1,
+            "brightness": 0.15,
+            "contrast": 0.15,
+            "fill_mode": "reflect"
+        },
+        "callbacks": {
+            "early_stopping": {
+                "monitor": "val_macro_f1",
+                "mode": "max",
+                "patience": 15,
+                "min_delta": 0.001,
+                "min_epochs": 20,
+                "start_from_epoch": 20
+            },
+            "reduce_lr": {
+                "monitor": "val_macro_f1",
+                "mode": "max",
+                "factor": 0.3,
+                "patience": 6,
+                "min_lr": 1e-07
+            },
+            "checkpoint": {
+                "monitor": "val_macro_f1",
+                "mode": "max"
+            },
+            "csv_logger": true,
+            "tensorboard": true
+        },
+        "mixed_precision": "true",
+        "experiments_dir": "/home/invitado/Escritorio/tesisGalvis/tesis/training/experiments/suite_main_v2/densenet121",
+        "verbose": 2
+    },
+    "label_map": {
+        "akiec": 0,
+        "bcc": 1,
+        "bkl": 2,
+        "df": 3,
+        "mel": 4,
+        "nv": 5,
+        "vasc": 6
+    },
+    "hardware": {
+        "gpu_names": [
+            "NVIDIA RTX A4000"
+        ],
+        "mixed_precision": true,
+        "driver_version": "580.178.04"
+    },
+    "best_checkpoint_path": "/home/invitado/Escritorio/tesisGalvis/tesis/training/experiments/suite_main_v2/densenet121/seed44/best_model.keras",
+    "sec_per_epoch": 29.78289447360009,
+    "elapsed_sec": 1648.1099751000002
+}

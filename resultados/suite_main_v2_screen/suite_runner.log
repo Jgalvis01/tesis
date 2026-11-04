@@ -1,0 +1,523 @@
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1793748931.967658   33154 port.cc:153] oneDNN custom operations are on. You may see slightly different numerical results due to floating-point round-off errors from different computation orders. To turn them off, set the environment variable `TF_ENABLE_ONEDNN_OPTS=0`.
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1793748932.613660   33154 port.cc:153] oneDNN custom operations are on. You may see slightly different numerical results due to floating-point round-off errors from different computation orders. To turn them off, set the environment variable `TF_ENABLE_ONEDNN_OPTS=0`.
+
+>>> [01/04] Procesando densenet121 / densenet121 (seed=42)
+
+========================================================================
+[START] arch=densenet121 | seed=42 | recipe=pretrained_v2 | input=384 | batch_size=32 | 2026-11-03T18:35:36
+========================================================================
+/home/invitado/Escritorio/tesisGalvis/tesis/training/venv/lib/python3.12/site-packages/keras/src/trainers/epoch_iterator.py:74: UserWarning: `shuffle=True` was passed, but will be ignored since the data `x` was provided as a tf.data.Dataset. The Dataset is expected to already be shuffled (via `.shuffle(buffer_size)`).
+  self.data_adapter = data_adapters.get_data_adapter(
+Epoch 1/15
+224/224 - 72s - 319ms/step - accuracy: 0.6383 - loss: 1.2589 - recall_mel: 0.2201 - val_accuracy: 0.6478 - val_loss: 1.0126 - val_recall_mel: 0.5849 - val_macro_f1: 0.3238 - val_bal_acc: 0.3411 - val_mel_recall: 0.5849 - sec_per_epoch: 71.1079 - learning_rate: 3.0000e-04
+Epoch 2/15
+224/224 - 18s - 80ms/step - accuracy: 0.6635 - loss: 1.1027 - recall_mel: 0.2956 - val_accuracy: 0.7044 - val_loss: 0.8721 - val_recall_mel: 0.3522 - val_macro_f1: 0.3801 - val_bal_acc: 0.4017 - val_mel_recall: 0.3522 - sec_per_epoch: 17.4072 - learning_rate: 3.0000e-04
+Epoch 3/15
+224/224 - 18s - 80ms/step - accuracy: 0.6768 - loss: 1.0392 - recall_mel: 0.3371 - val_accuracy: 0.7296 - val_loss: 0.7753 - val_recall_mel: 0.2956 - val_macro_f1: 0.4391 - val_bal_acc: 0.4319 - val_mel_recall: 0.2956 - sec_per_epoch: 17.4978 - learning_rate: 3.0000e-04
+Epoch 4/15
+224/224 - 44s - 195ms/step - accuracy: 0.6779 - loss: 1.0022 - recall_mel: 0.3371 - val_accuracy: 0.6974 - val_loss: 0.7956 - val_recall_mel: 0.5975 - val_macro_f1: 0.4374 - val_bal_acc: 0.4078 - val_mel_recall: 0.5975 - sec_per_epoch: 43.6031 - learning_rate: 3.0000e-04
+Epoch 5/15
+224/224 - 46s - 204ms/step - accuracy: 0.6850 - loss: 0.9753 - recall_mel: 0.3535 - val_accuracy: 0.6555 - val_loss: 0.9619 - val_recall_mel: 0.3333 - val_macro_f1: 0.3957 - val_bal_acc: 0.4897 - val_mel_recall: 0.3333 - sec_per_epoch: 45.7285 - learning_rate: 3.0000e-04
+Epoch 6/15
+224/224 - 18s - 82ms/step - accuracy: 0.6888 - loss: 0.9728 - recall_mel: 0.3358 - val_accuracy: 0.7170 - val_loss: 0.7703 - val_recall_mel: 0.4277 - val_macro_f1: 0.4406 - val_bal_acc: 0.4817 - val_mel_recall: 0.4277 - sec_per_epoch: 17.8676 - learning_rate: 3.0000e-04
+Epoch 7/15
+224/224 - 45s - 199ms/step - accuracy: 0.6923 - loss: 0.9292 - recall_mel: 0.3723 - val_accuracy: 0.7009 - val_loss: 0.7946 - val_recall_mel: 0.5283 - val_macro_f1: 0.4592 - val_bal_acc: 0.4942 - val_mel_recall: 0.5283 - sec_per_epoch: 44.1741 - learning_rate: 3.0000e-04
+Epoch 8/15
+224/224 - 44s - 196ms/step - accuracy: 0.6941 - loss: 0.9344 - recall_mel: 0.3736 - val_accuracy: 0.7191 - val_loss: 0.7681 - val_recall_mel: 0.3522 - val_macro_f1: 0.4889 - val_bal_acc: 0.5254 - val_mel_recall: 0.3522 - sec_per_epoch: 43.5307 - learning_rate: 3.0000e-04
+Epoch 9/15
+224/224 - 44s - 199ms/step - accuracy: 0.6971 - loss: 0.9134 - recall_mel: 0.3811 - val_accuracy: 0.7226 - val_loss: 0.7650 - val_recall_mel: 0.4151 - val_macro_f1: 0.5387 - val_bal_acc: 0.5429 - val_mel_recall: 0.4151 - sec_per_epoch: 43.8555 - learning_rate: 3.0000e-04
+Epoch 10/15
+224/224 - 45s - 199ms/step - accuracy: 0.6950 - loss: 0.9117 - recall_mel: 0.3547 - val_accuracy: 0.7303 - val_loss: 0.7500 - val_recall_mel: 0.5157 - val_macro_f1: 0.5550 - val_bal_acc: 0.5694 - val_mel_recall: 0.5157 - sec_per_epoch: 44.0627 - learning_rate: 3.0000e-04
+Epoch 11/15
+224/224 - 44s - 196ms/step - accuracy: 0.7043 - loss: 0.8980 - recall_mel: 0.4189 - val_accuracy: 0.7296 - val_loss: 0.7394 - val_recall_mel: 0.2264 - val_macro_f1: 0.5263 - val_bal_acc: 0.5084 - val_mel_recall: 0.2264 - sec_per_epoch: 43.8172 - learning_rate: 3.0000e-04
+Epoch 12/15
+224/224 - 46s - 205ms/step - accuracy: 0.6961 - loss: 0.8877 - recall_mel: 0.3723 - val_accuracy: 0.7372 - val_loss: 0.7526 - val_recall_mel: 0.3270 - val_macro_f1: 0.5627 - val_bal_acc: 0.5636 - val_mel_recall: 0.3270 - sec_per_epoch: 45.5172 - learning_rate: 3.0000e-04
+Epoch 13/15
+224/224 - 44s - 195ms/step - accuracy: 0.7012 - loss: 0.8771 - recall_mel: 0.3899 - val_accuracy: 0.7324 - val_loss: 0.7383 - val_recall_mel: 0.3522 - val_macro_f1: 0.5195 - val_bal_acc: 0.5351 - val_mel_recall: 0.3522 - sec_per_epoch: 43.7454 - learning_rate: 3.0000e-04
+Epoch 14/15
+224/224 - 44s - 196ms/step - accuracy: 0.6969 - loss: 0.8854 - recall_mel: 0.3849 - val_accuracy: 0.7449 - val_loss: 0.7123 - val_recall_mel: 0.4088 - val_macro_f1: 0.5407 - val_bal_acc: 0.5507 - val_mel_recall: 0.4088 - sec_per_epoch: 43.7978 - learning_rate: 3.0000e-04
+Epoch 15/15
+224/224 - 17s - 78ms/step - accuracy: 0.6934 - loss: 0.8664 - recall_mel: 0.3774 - val_accuracy: 0.7456 - val_loss: 0.6789 - val_recall_mel: 0.4340 - val_macro_f1: 0.5200 - val_bal_acc: 0.5049 - val_mel_recall: 0.4340 - sec_per_epoch: 17.4122 - learning_rate: 3.0000e-04
+/home/invitado/Escritorio/tesisGalvis/tesis/training/venv/lib/python3.12/site-packages/keras/src/trainers/epoch_iterator.py:74: UserWarning: `shuffle=True` was passed, but will be ignored since the data `x` was provided as a tf.data.Dataset. The Dataset is expected to already be shuffled (via `.shuffle(buffer_size)`).
+  self.data_adapter = data_adapters.get_data_adapter(
+Epoch 1/40
+224/224 - 115s - 514ms/step - accuracy: 0.7158 - loss: 0.7983 - recall_mel: 0.4126 - val_accuracy: 0.7386 - val_loss: 0.6614 - val_recall_mel: 0.5031 - val_macro_f1: 0.6074 - val_bal_acc: 0.6470 - val_mel_recall: 0.5031 - sec_per_epoch: 114.5574 - learning_rate: 1.0000e-05
+Epoch 2/40
+224/224 - 28s - 126ms/step - accuracy: 0.7300 - loss: 0.7694 - recall_mel: 0.4390 - val_accuracy: 0.7722 - val_loss: 0.6046 - val_recall_mel: 0.1950 - val_macro_f1: 0.5704 - val_bal_acc: 0.6333 - val_mel_recall: 0.1950 - sec_per_epoch: 28.2730 - learning_rate: 3.0000e-05
+Epoch 3/40
+224/224 - 29s - 129ms/step - accuracy: 0.7305 - loss: 0.7469 - recall_mel: 0.4075 - val_accuracy: 0.7044 - val_loss: 0.7001 - val_recall_mel: 0.6226 - val_macro_f1: 0.5810 - val_bal_acc: 0.6884 - val_mel_recall: 0.6226 - sec_per_epoch: 29.0031 - learning_rate: 5.0000e-05
+Epoch 4/40
+224/224 - 29s - 130ms/step - accuracy: 0.7539 - loss: 0.6875 - recall_mel: 0.4654 - val_accuracy: 0.7973 - val_loss: 0.5336 - val_recall_mel: 0.4151 - val_macro_f1: 0.6735 - val_bal_acc: 0.6635 - val_mel_recall: 0.4151 - sec_per_epoch: 28.4973 - learning_rate: 4.9912e-05
+Epoch 5/40
+224/224 - 28s - 126ms/step - accuracy: 0.7703 - loss: 0.6368 - recall_mel: 0.5006 - val_accuracy: 0.7358 - val_loss: 0.6933 - val_recall_mel: 0.3774 - val_macro_f1: 0.6057 - val_bal_acc: 0.6469 - val_mel_recall: 0.3774 - sec_per_epoch: 28.1265 - learning_rate: 4.9648e-05
+Epoch 6/40
+224/224 - 47s - 209ms/step - accuracy: 0.7823 - loss: 0.5964 - recall_mel: 0.4918 - val_accuracy: 0.7687 - val_loss: 0.6057 - val_recall_mel: 0.4591 - val_macro_f1: 0.6584 - val_bal_acc: 0.6960 - val_mel_recall: 0.4591 - sec_per_epoch: 46.8598 - learning_rate: 4.9209e-05
+Epoch 7/40
+224/224 - 46s - 203ms/step - accuracy: 0.7920 - loss: 0.5713 - recall_mel: 0.4969 - val_accuracy: 0.8015 - val_loss: 0.5682 - val_recall_mel: 0.5723 - val_macro_f1: 0.6697 - val_bal_acc: 0.6995 - val_mel_recall: 0.5723 - sec_per_epoch: 45.4996 - learning_rate: 4.8600e-05
+Epoch 8/40
+224/224 - 48s - 212ms/step - accuracy: 0.7997 - loss: 0.5362 - recall_mel: 0.5447 - val_accuracy: 0.7820 - val_loss: 0.5612 - val_recall_mel: 0.4277 - val_macro_f1: 0.6783 - val_bal_acc: 0.7312 - val_mel_recall: 0.4277 - sec_per_epoch: 46.9415 - learning_rate: 4.7825e-05
+Epoch 9/40
+224/224 - 28s - 126ms/step - accuracy: 0.8167 - loss: 0.4945 - recall_mel: 0.5748 - val_accuracy: 0.7966 - val_loss: 0.5476 - val_recall_mel: 0.5472 - val_macro_f1: 0.6631 - val_bal_acc: 0.7116 - val_mel_recall: 0.5472 - sec_per_epoch: 28.3131 - learning_rate: 4.6889e-05
+Epoch 10/40
+224/224 - 48s - 215ms/step - accuracy: 0.8166 - loss: 0.4728 - recall_mel: 0.5962 - val_accuracy: 0.7952 - val_loss: 0.5573 - val_recall_mel: 0.6918 - val_macro_f1: 0.6898 - val_bal_acc: 0.7350 - val_mel_recall: 0.6918 - sec_per_epoch: 47.1036 - learning_rate: 4.5798e-05
+Epoch 11/40
+224/224 - 28s - 126ms/step - accuracy: 0.8261 - loss: 0.4559 - recall_mel: 0.6025 - val_accuracy: 0.8176 - val_loss: 0.4907 - val_recall_mel: 0.3082 - val_macro_f1: 0.6800 - val_bal_acc: 0.6727 - val_mel_recall: 0.3082 - sec_per_epoch: 28.3170 - learning_rate: 4.4562e-05
+Epoch 12/40
+224/224 - 46s - 207ms/step - accuracy: 0.8254 - loss: 0.4396 - recall_mel: 0.5937 - val_accuracy: 0.8183 - val_loss: 0.4900 - val_recall_mel: 0.5535 - val_macro_f1: 0.7071 - val_bal_acc: 0.7198 - val_mel_recall: 0.5535 - sec_per_epoch: 45.6347 - learning_rate: 4.3188e-05
+Epoch 13/40
+224/224 - 29s - 130ms/step - accuracy: 0.8346 - loss: 0.4141 - recall_mel: 0.6264 - val_accuracy: 0.7652 - val_loss: 0.6063 - val_recall_mel: 0.6352 - val_macro_f1: 0.6674 - val_bal_acc: 0.7113 - val_mel_recall: 0.6352 - sec_per_epoch: 29.2235 - learning_rate: 4.1687e-05
+Epoch 14/40
+224/224 - 46s - 204ms/step - accuracy: 0.8434 - loss: 0.3832 - recall_mel: 0.6340 - val_accuracy: 0.8169 - val_loss: 0.5204 - val_recall_mel: 0.4340 - val_macro_f1: 0.6848 - val_bal_acc: 0.7124 - val_mel_recall: 0.4340 - sec_per_epoch: 45.5915 - learning_rate: 4.0069e-05
+Epoch 15/40
+224/224 - 29s - 128ms/step - accuracy: 0.8508 - loss: 0.3612 - recall_mel: 0.6704 - val_accuracy: 0.8148 - val_loss: 0.5114 - val_recall_mel: 0.4528 - val_macro_f1: 0.7010 - val_bal_acc: 0.7433 - val_mel_recall: 0.4528 - sec_per_epoch: 28.7806 - learning_rate: 3.8346e-05
+Epoch 16/40
+224/224 - 28s - 127ms/step - accuracy: 0.8549 - loss: 0.3515 - recall_mel: 0.6843 - val_accuracy: 0.8001 - val_loss: 0.5264 - val_recall_mel: 0.6038 - val_macro_f1: 0.6605 - val_bal_acc: 0.6534 - val_mel_recall: 0.6038 - sec_per_epoch: 28.3954 - learning_rate: 3.6530e-05
+Epoch 17/40
+224/224 - 46s - 206ms/step - accuracy: 0.8675 - loss: 0.3216 - recall_mel: 0.7019 - val_accuracy: 0.8295 - val_loss: 0.4891 - val_recall_mel: 0.5912 - val_macro_f1: 0.7349 - val_bal_acc: 0.7632 - val_mel_recall: 0.5912 - sec_per_epoch: 45.5446 - learning_rate: 3.4635e-05
+Epoch 18/40
+224/224 - 29s - 129ms/step - accuracy: 0.8703 - loss: 0.3067 - recall_mel: 0.7031 - val_accuracy: 0.8330 - val_loss: 0.4663 - val_recall_mel: 0.6164 - val_macro_f1: 0.7335 - val_bal_acc: 0.7331 - val_mel_recall: 0.6164 - sec_per_epoch: 28.8058 - learning_rate: 3.2674e-05
+Epoch 19/40
+224/224 - 29s - 129ms/step - accuracy: 0.8801 - loss: 0.2929 - recall_mel: 0.7170 - val_accuracy: 0.8330 - val_loss: 0.4970 - val_recall_mel: 0.4528 - val_macro_f1: 0.7188 - val_bal_acc: 0.7309 - val_mel_recall: 0.4528 - sec_per_epoch: 28.9302 - learning_rate: 3.0662e-05
+Epoch 20/40
+224/224 - 29s - 128ms/step - accuracy: 0.8855 - loss: 0.2674 - recall_mel: 0.7434 - val_accuracy: 0.8239 - val_loss: 0.5289 - val_recall_mel: 0.5094 - val_macro_f1: 0.6938 - val_bal_acc: 0.7211 - val_mel_recall: 0.5094 - sec_per_epoch: 28.5604 - learning_rate: 2.8612e-05
+Epoch 21/40
+224/224 - 29s - 128ms/step - accuracy: 0.8841 - loss: 0.2551 - recall_mel: 0.7220 - val_accuracy: 0.8176 - val_loss: 0.5196 - val_recall_mel: 0.5220 - val_macro_f1: 0.6928 - val_bal_acc: 0.6880 - val_mel_recall: 0.5220 - sec_per_epoch: 28.5878 - learning_rate: 2.6540e-05
+Epoch 22/40
+224/224 - 29s - 131ms/step - accuracy: 0.9026 - loss: 0.2374 - recall_mel: 0.7849 - val_accuracy: 0.7708 - val_loss: 0.6540 - val_recall_mel: 0.6352 - val_macro_f1: 0.6963 - val_bal_acc: 0.7140 - val_mel_recall: 0.6352 - sec_per_epoch: 29.4077 - learning_rate: 2.4460e-05
+Epoch 23/40
+224/224 - 30s - 132ms/step - accuracy: 0.8986 - loss: 0.2203 - recall_mel: 0.7635 - val_accuracy: 0.8239 - val_loss: 0.6241 - val_recall_mel: 0.6101 - val_macro_f1: 0.7320 - val_bal_acc: 0.7539 - val_mel_recall: 0.6101 - sec_per_epoch: 29.5613 - learning_rate: 2.2388e-05
+Epoch 24/40
+224/224 - 29s - 130ms/step - accuracy: 0.9066 - loss: 0.2026 - recall_mel: 0.7824 - val_accuracy: 0.8337 - val_loss: 0.5914 - val_recall_mel: 0.4151 - val_macro_f1: 0.6999 - val_bal_acc: 0.7004 - val_mel_recall: 0.4151 - sec_per_epoch: 29.1264 - learning_rate: 2.0338e-05
+Epoch 25/40
+224/224 - 29s - 128ms/step - accuracy: 0.9158 - loss: 0.1895 - recall_mel: 0.8113 - val_accuracy: 0.8260 - val_loss: 0.5684 - val_recall_mel: 0.5472 - val_macro_f1: 0.7305 - val_bal_acc: 0.7447 - val_mel_recall: 0.5472 - sec_per_epoch: 28.5989 - learning_rate: 1.8326e-05
+Epoch 26/40
+224/224 - 29s - 128ms/step - accuracy: 0.9216 - loss: 0.1701 - recall_mel: 0.8000 - val_accuracy: 0.8197 - val_loss: 0.6106 - val_recall_mel: 0.6289 - val_macro_f1: 0.7310 - val_bal_acc: 0.7331 - val_mel_recall: 0.6289 - sec_per_epoch: 28.6436 - learning_rate: 1.6365e-05
+Epoch 27/40
+224/224 - 29s - 128ms/step - accuracy: 0.9238 - loss: 0.1728 - recall_mel: 0.8252 - val_accuracy: 0.8218 - val_loss: 0.5841 - val_recall_mel: 0.5660 - val_macro_f1: 0.7143 - val_bal_acc: 0.6947 - val_mel_recall: 0.5660 - sec_per_epoch: 28.6602 - learning_rate: 1.4470e-05
+Epoch 28/40
+224/224 - 29s - 128ms/step - accuracy: 0.9266 - loss: 0.1622 - recall_mel: 0.8302 - val_accuracy: 0.8316 - val_loss: 0.5947 - val_recall_mel: 0.6226 - val_macro_f1: 0.7251 - val_bal_acc: 0.7073 - val_mel_recall: 0.6226 - sec_per_epoch: 28.6780 - learning_rate: 1.2654e-05
+Epoch 29/40
+224/224 - 29s - 129ms/step - accuracy: 0.9280 - loss: 0.1577 - recall_mel: 0.8503 - val_accuracy: 0.8288 - val_loss: 0.6755 - val_recall_mel: 0.5031 - val_macro_f1: 0.7230 - val_bal_acc: 0.7501 - val_mel_recall: 0.5031 - sec_per_epoch: 28.9768 - learning_rate: 1.0931e-05
+Epoch 30/40
+224/224 - 30s - 133ms/step - accuracy: 0.9339 - loss: 0.1372 - recall_mel: 0.8503 - val_accuracy: 0.8120 - val_loss: 0.7181 - val_recall_mel: 0.6667 - val_macro_f1: 0.7363 - val_bal_acc: 0.7518 - val_mel_recall: 0.6667 - sec_per_epoch: 29.0805 - learning_rate: 9.3135e-06
+Epoch 31/40
+224/224 - 28s - 127ms/step - accuracy: 0.9361 - loss: 0.1296 - recall_mel: 0.8503 - val_accuracy: 0.8351 - val_loss: 0.6662 - val_recall_mel: 0.5346 - val_macro_f1: 0.7230 - val_bal_acc: 0.7280 - val_mel_recall: 0.5346 - sec_per_epoch: 28.3496 - learning_rate: 7.8121e-06
+Epoch 32/40
+224/224 - 29s - 130ms/step - accuracy: 0.9403 - loss: 0.1206 - recall_mel: 0.8516 - val_accuracy: 0.8113 - val_loss: 0.6779 - val_recall_mel: 0.6164 - val_macro_f1: 0.7364 - val_bal_acc: 0.7467 - val_mel_recall: 0.6164 - sec_per_epoch: 28.3599 - learning_rate: 6.4381e-06
+Epoch 33/40
+224/224 - 29s - 130ms/step - accuracy: 0.9462 - loss: 0.1105 - recall_mel: 0.8780 - val_accuracy: 0.8323 - val_loss: 0.6697 - val_recall_mel: 0.5975 - val_macro_f1: 0.7288 - val_bal_acc: 0.7250 - val_mel_recall: 0.5975 - sec_per_epoch: 29.0949 - learning_rate: 5.2015e-06
+Epoch 34/40
+224/224 - 28s - 127ms/step - accuracy: 0.9519 - loss: 0.1066 - recall_mel: 0.8881 - val_accuracy: 0.8274 - val_loss: 0.7169 - val_recall_mel: 0.6101 - val_macro_f1: 0.7167 - val_bal_acc: 0.7158 - val_mel_recall: 0.6101 - sec_per_epoch: 28.4755 - learning_rate: 4.1112e-06
+Epoch 35/40
+224/224 - 28s - 126ms/step - accuracy: 0.9494 - loss: 0.1082 - recall_mel: 0.8956 - val_accuracy: 0.8302 - val_loss: 0.7061 - val_recall_mel: 0.5157 - val_macro_f1: 0.7266 - val_bal_acc: 0.7129 - val_mel_recall: 0.5157 - sec_per_epoch: 28.3190 - learning_rate: 3.1749e-06
+Epoch 36/40
+224/224 - 29s - 130ms/step - accuracy: 0.9518 - loss: 0.1000 - recall_mel: 0.8767 - val_accuracy: 0.8344 - val_loss: 0.7142 - val_recall_mel: 0.5660 - val_macro_f1: 0.7318 - val_bal_acc: 0.7240 - val_mel_recall: 0.5660 - sec_per_epoch: 29.0279 - learning_rate: 2.3995e-06
+Epoch 37/40
+224/224 - 29s - 129ms/step - accuracy: 0.9511 - loss: 0.0985 - recall_mel: 0.8893 - val_accuracy: 0.8379 - val_loss: 0.7062 - val_recall_mel: 0.5597 - val_macro_f1: 0.7245 - val_bal_acc: 0.7156 - val_mel_recall: 0.5597 - sec_per_epoch: 28.8489 - learning_rate: 1.7905e-06
+Epoch 38/40
+224/224 - 29s - 131ms/step - accuracy: 0.9569 - loss: 0.0915 - recall_mel: 0.8943 - val_accuracy: 0.8337 - val_loss: 0.7148 - val_recall_mel: 0.5346 - val_macro_f1: 0.7365 - val_bal_acc: 0.7415 - val_mel_recall: 0.5346 - sec_per_epoch: 28.7323 - learning_rate: 1.3524e-06
+Epoch 39/40
+224/224 - 30s - 133ms/step - accuracy: 0.9550 - loss: 0.0971 - recall_mel: 0.8969 - val_accuracy: 0.8302 - val_loss: 0.7254 - val_recall_mel: 0.6101 - val_macro_f1: 0.7397 - val_bal_acc: 0.7446 - val_mel_recall: 0.6101 - sec_per_epoch: 29.1015 - learning_rate: 1.0883e-06
+Epoch 40/40
+224/224 - 28s - 126ms/step - accuracy: 0.9554 - loss: 0.0914 - recall_mel: 0.8994 - val_accuracy: 0.8344 - val_loss: 0.7105 - val_recall_mel: 0.5535 - val_macro_f1: 0.7333 - val_bal_acc: 0.7261 - val_mel_recall: 0.5535 - sec_per_epoch: 28.1118 - learning_rate: 1.0000e-06
+[DONE] densenet121 seed42 (1951.3s, 35.27s/ep) | val_last: acc=0.8344, bal=0.7261, f1=0.7333, mel=0.5535 | val_best: acc=0.8302, f1=0.7397
+
+>>> [02/04] Procesando mobilenetv3 / mobilenetv3 (seed=42)
+/home/invitado/Escritorio/tesisGalvis/tesis/training/venv/lib/python3.12/site-packages/keras/src/applications/mobilenet_v3.py:519: UserWarning: `input_shape` is undefined or non-square, or `rows` is not 224. Weights for input shape (224, 224) will be loaded as the default.
+  return MobileNetV3(
+
+========================================================================
+[START] arch=mobilenetv3 | seed=42 | recipe=pretrained_v2 | input=384 | batch_size=32 | 2026-11-03T19:08:26
+========================================================================
+/home/invitado/Escritorio/tesisGalvis/tesis/training/venv/lib/python3.12/site-packages/keras/src/trainers/epoch_iterator.py:74: UserWarning: `shuffle=True` was passed, but will be ignored since the data `x` was provided as a tf.data.Dataset. The Dataset is expected to already be shuffled (via `.shuffle(buffer_size)`).
+  self.data_adapter = data_adapters.get_data_adapter(
+Epoch 1/15
+E0000 00:00:1793750914.016747   33276 cuda_timer.cc:87] Delay kernel timed out: measured time has sub-optimal accuracy. There may be a missing warmup execution, please investigate in Nsight Systems.
+E0000 00:00:1793750943.924842   33281 cuda_timer.cc:87] Delay kernel timed out: measured time has sub-optimal accuracy. There may be a missing warmup execution, please investigate in Nsight Systems.
+E0000 00:00:1793750956.543782   33281 cuda_timer.cc:87] Delay kernel timed out: measured time has sub-optimal accuracy. There may be a missing warmup execution, please investigate in Nsight Systems.
+224/224 - 59s - 261ms/step - accuracy: 0.6278 - loss: 1.1801 - recall_mel: 0.3019 - val_accuracy: 0.6744 - val_loss: 0.8809 - val_recall_mel: 0.5409 - val_macro_f1: 0.3973 - val_bal_acc: 0.4528 - val_mel_recall: 0.5409 - sec_per_epoch: 58.2634 - learning_rate: 3.0000e-04
+Epoch 2/15
+224/224 - 43s - 192ms/step - accuracy: 0.6853 - loss: 0.9709 - recall_mel: 0.3786 - val_accuracy: 0.7358 - val_loss: 0.7335 - val_recall_mel: 0.3711 - val_macro_f1: 0.4885 - val_bal_acc: 0.5172 - val_mel_recall: 0.3711 - sec_per_epoch: 42.8004 - learning_rate: 3.0000e-04
+Epoch 3/15
+224/224 - 43s - 191ms/step - accuracy: 0.6968 - loss: 0.8999 - recall_mel: 0.4264 - val_accuracy: 0.7372 - val_loss: 0.6946 - val_recall_mel: 0.3459 - val_macro_f1: 0.4728 - val_bal_acc: 0.5055 - val_mel_recall: 0.3459 - sec_per_epoch: 42.7195 - learning_rate: 3.0000e-04
+Epoch 4/15
+224/224 - 40s - 179ms/step - accuracy: 0.7117 - loss: 0.8522 - recall_mel: 0.4201 - val_accuracy: 0.6848 - val_loss: 0.7783 - val_recall_mel: 0.7170 - val_macro_f1: 0.5289 - val_bal_acc: 0.5144 - val_mel_recall: 0.7170 - sec_per_epoch: 39.9431 - learning_rate: 3.0000e-04
+Epoch 5/15
+224/224 - 11s - 50ms/step - accuracy: 0.7156 - loss: 0.8307 - recall_mel: 0.4491 - val_accuracy: 0.7442 - val_loss: 0.6854 - val_recall_mel: 0.4843 - val_macro_f1: 0.5702 - val_bal_acc: 0.6006 - val_mel_recall: 0.4843 - sec_per_epoch: 11.0251 - learning_rate: 3.0000e-04
+Epoch 6/15
+224/224 - 11s - 49ms/step - accuracy: 0.7197 - loss: 0.7984 - recall_mel: 0.4553 - val_accuracy: 0.7352 - val_loss: 0.6819 - val_recall_mel: 0.5472 - val_macro_f1: 0.5674 - val_bal_acc: 0.5851 - val_mel_recall: 0.5472 - sec_per_epoch: 11.0495 - learning_rate: 3.0000e-04
+Epoch 7/15
+224/224 - 11s - 51ms/step - accuracy: 0.7212 - loss: 0.7840 - recall_mel: 0.4428 - val_accuracy: 0.7512 - val_loss: 0.6525 - val_recall_mel: 0.4654 - val_macro_f1: 0.5806 - val_bal_acc: 0.5961 - val_mel_recall: 0.4654 - sec_per_epoch: 11.1113 - learning_rate: 3.0000e-04
+Epoch 8/15
+224/224 - 11s - 50ms/step - accuracy: 0.7377 - loss: 0.7599 - recall_mel: 0.4818 - val_accuracy: 0.7149 - val_loss: 0.7182 - val_recall_mel: 0.4151 - val_macro_f1: 0.5585 - val_bal_acc: 0.5888 - val_mel_recall: 0.4151 - sec_per_epoch: 11.0849 - learning_rate: 3.0000e-04
+Epoch 9/15
+224/224 - 42s - 189ms/step - accuracy: 0.7347 - loss: 0.7576 - recall_mel: 0.4654 - val_accuracy: 0.7358 - val_loss: 0.6797 - val_recall_mel: 0.5157 - val_macro_f1: 0.5798 - val_bal_acc: 0.6250 - val_mel_recall: 0.5157 - sec_per_epoch: 42.3926 - learning_rate: 3.0000e-04
+Epoch 10/15
+224/224 - 43s - 190ms/step - accuracy: 0.7295 - loss: 0.7483 - recall_mel: 0.4868 - val_accuracy: 0.7645 - val_loss: 0.6229 - val_recall_mel: 0.4591 - val_macro_f1: 0.5866 - val_bal_acc: 0.6074 - val_mel_recall: 0.4591 - sec_per_epoch: 42.3285 - learning_rate: 3.0000e-04
+Epoch 11/15
+224/224 - 11s - 50ms/step - accuracy: 0.7443 - loss: 0.7213 - recall_mel: 0.5119 - val_accuracy: 0.7575 - val_loss: 0.6456 - val_recall_mel: 0.3962 - val_macro_f1: 0.5809 - val_bal_acc: 0.6058 - val_mel_recall: 0.3962 - sec_per_epoch: 11.1557 - learning_rate: 3.0000e-04
+Epoch 12/15
+224/224 - 11s - 50ms/step - accuracy: 0.7475 - loss: 0.7220 - recall_mel: 0.5006 - val_accuracy: 0.7268 - val_loss: 0.7002 - val_recall_mel: 0.4025 - val_macro_f1: 0.5622 - val_bal_acc: 0.6144 - val_mel_recall: 0.4025 - sec_per_epoch: 11.1156 - learning_rate: 3.0000e-04
+Epoch 13/15
+224/224 - 43s - 190ms/step - accuracy: 0.7407 - loss: 0.7090 - recall_mel: 0.4792 - val_accuracy: 0.7561 - val_loss: 0.6485 - val_recall_mel: 0.4025 - val_macro_f1: 0.6062 - val_bal_acc: 0.6196 - val_mel_recall: 0.4025 - sec_per_epoch: 42.3544 - learning_rate: 3.0000e-04
+Epoch 14/15
+224/224 - 11s - 49ms/step - accuracy: 0.7467 - loss: 0.7152 - recall_mel: 0.4943 - val_accuracy: 0.7463 - val_loss: 0.6868 - val_recall_mel: 0.4151 - val_macro_f1: 0.5940 - val_bal_acc: 0.6563 - val_mel_recall: 0.4151 - sec_per_epoch: 11.0735 - learning_rate: 3.0000e-04
+Epoch 15/15
+224/224 - 11s - 51ms/step - accuracy: 0.7526 - loss: 0.6970 - recall_mel: 0.5044 - val_accuracy: 0.7813 - val_loss: 0.6052 - val_recall_mel: 0.4528 - val_macro_f1: 0.6232 - val_bal_acc: 0.6340 - val_mel_recall: 0.4528 - sec_per_epoch: 11.1090 - learning_rate: 3.0000e-04
+/home/invitado/Escritorio/tesisGalvis/tesis/training/venv/lib/python3.12/site-packages/keras/src/trainers/epoch_iterator.py:74: UserWarning: `shuffle=True` was passed, but will be ignored since the data `x` was provided as a tf.data.Dataset. The Dataset is expected to already be shuffled (via `.shuffle(buffer_size)`).
+  self.data_adapter = data_adapters.get_data_adapter(
+Epoch 1/40
+224/224 - 98s - 438ms/step - accuracy: 0.7676 - loss: 0.6451 - recall_mel: 0.5321 - val_accuracy: 0.7680 - val_loss: 0.6195 - val_recall_mel: 0.5031 - val_macro_f1: 0.6334 - val_bal_acc: 0.6688 - val_mel_recall: 0.5031 - sec_per_epoch: 97.4736 - learning_rate: 1.0000e-05
+Epoch 2/40
+224/224 - 15s - 66ms/step - accuracy: 0.7711 - loss: 0.6186 - recall_mel: 0.5522 - val_accuracy: 0.7952 - val_loss: 0.5630 - val_recall_mel: 0.4214 - val_macro_f1: 0.6578 - val_bal_acc: 0.7112 - val_mel_recall: 0.4214 - sec_per_epoch: 14.3601 - learning_rate: 3.0000e-05
+Epoch 3/40
+224/224 - 18s - 79ms/step - accuracy: 0.7790 - loss: 0.5989 - recall_mel: 0.5472 - val_accuracy: 0.7757 - val_loss: 0.5568 - val_recall_mel: 0.6855 - val_macro_f1: 0.6666 - val_bal_acc: 0.6908 - val_mel_recall: 0.6855 - sec_per_epoch: 17.2840 - learning_rate: 5.0000e-05
+Epoch 4/40
+224/224 - 24s - 108ms/step - accuracy: 0.7857 - loss: 0.5490 - recall_mel: 0.5698 - val_accuracy: 0.7813 - val_loss: 0.5489 - val_recall_mel: 0.5912 - val_macro_f1: 0.6842 - val_bal_acc: 0.7356 - val_mel_recall: 0.5912 - sec_per_epoch: 23.8427 - learning_rate: 4.9912e-05
+Epoch 5/40
+224/224 - 42s - 186ms/step - accuracy: 0.8072 - loss: 0.4997 - recall_mel: 0.6377 - val_accuracy: 0.7869 - val_loss: 0.5564 - val_recall_mel: 0.5597 - val_macro_f1: 0.6974 - val_bal_acc: 0.7409 - val_mel_recall: 0.5597 - sec_per_epoch: 41.3881 - learning_rate: 4.9648e-05
+Epoch 6/40
+224/224 - 41s - 184ms/step - accuracy: 0.8143 - loss: 0.4790 - recall_mel: 0.6138 - val_accuracy: 0.7841 - val_loss: 0.5459 - val_recall_mel: 0.4277 - val_macro_f1: 0.6683 - val_bal_acc: 0.7422 - val_mel_recall: 0.4277 - sec_per_epoch: 41.2748 - learning_rate: 4.9209e-05
+Epoch 7/40
+224/224 - 24s - 108ms/step - accuracy: 0.8219 - loss: 0.4375 - recall_mel: 0.6239 - val_accuracy: 0.8309 - val_loss: 0.4948 - val_recall_mel: 0.5535 - val_macro_f1: 0.7607 - val_bal_acc: 0.7680 - val_mel_recall: 0.5535 - sec_per_epoch: 23.8229 - learning_rate: 4.8600e-05
+Epoch 8/40
+224/224 - 24s - 107ms/step - accuracy: 0.8328 - loss: 0.4010 - recall_mel: 0.6553 - val_accuracy: 0.8092 - val_loss: 0.5167 - val_recall_mel: 0.5094 - val_macro_f1: 0.7284 - val_bal_acc: 0.7583 - val_mel_recall: 0.5094 - sec_per_epoch: 23.9934 - learning_rate: 4.7825e-05
+Epoch 9/40
+224/224 - 41s - 182ms/step - accuracy: 0.8450 - loss: 0.3836 - recall_mel: 0.6792 - val_accuracy: 0.8253 - val_loss: 0.4995 - val_recall_mel: 0.4528 - val_macro_f1: 0.7151 - val_bal_acc: 0.7512 - val_mel_recall: 0.4528 - sec_per_epoch: 40.8157 - learning_rate: 4.6889e-05
+Epoch 10/40
+224/224 - 41s - 183ms/step - accuracy: 0.8552 - loss: 0.3533 - recall_mel: 0.6893 - val_accuracy: 0.8148 - val_loss: 0.5214 - val_recall_mel: 0.5912 - val_macro_f1: 0.7438 - val_bal_acc: 0.7748 - val_mel_recall: 0.5912 - sec_per_epoch: 41.0829 - learning_rate: 4.5798e-05
+Epoch 11/40
+224/224 - 41s - 183ms/step - accuracy: 0.8668 - loss: 0.3129 - recall_mel: 0.7283 - val_accuracy: 0.8120 - val_loss: 0.4909 - val_recall_mel: 0.4969 - val_macro_f1: 0.7020 - val_bal_acc: 0.7262 - val_mel_recall: 0.4969 - sec_per_epoch: 40.8921 - learning_rate: 4.4562e-05
+Epoch 12/40
+224/224 - 23s - 101ms/step - accuracy: 0.8795 - loss: 0.2938 - recall_mel: 0.7409 - val_accuracy: 0.8386 - val_loss: 0.5104 - val_recall_mel: 0.5220 - val_macro_f1: 0.7045 - val_bal_acc: 0.7254 - val_mel_recall: 0.5220 - sec_per_epoch: 22.7174 - learning_rate: 4.3188e-05
+Epoch 13/40
+224/224 - 23s - 102ms/step - accuracy: 0.8869 - loss: 0.2693 - recall_mel: 0.7509 - val_accuracy: 0.8372 - val_loss: 0.5120 - val_recall_mel: 0.5472 - val_macro_f1: 0.7462 - val_bal_acc: 0.7486 - val_mel_recall: 0.5472 - sec_per_epoch: 22.8657 - learning_rate: 4.1687e-05
+Epoch 14/40
+224/224 - 24s - 105ms/step - accuracy: 0.8912 - loss: 0.2548 - recall_mel: 0.7774 - val_accuracy: 0.8309 - val_loss: 0.5423 - val_recall_mel: 0.4340 - val_macro_f1: 0.7243 - val_bal_acc: 0.7274 - val_mel_recall: 0.4340 - sec_per_epoch: 23.5976 - learning_rate: 4.0069e-05
+Epoch 15/40
+224/224 - 23s - 102ms/step - accuracy: 0.9005 - loss: 0.2327 - recall_mel: 0.7937 - val_accuracy: 0.8225 - val_loss: 0.5548 - val_recall_mel: 0.4151 - val_macro_f1: 0.7045 - val_bal_acc: 0.7380 - val_mel_recall: 0.4151 - sec_per_epoch: 22.9159 - learning_rate: 3.8346e-05
+Epoch 16/40
+224/224 - 24s - 107ms/step - accuracy: 0.9104 - loss: 0.2053 - recall_mel: 0.7987 - val_accuracy: 0.8463 - val_loss: 0.5687 - val_recall_mel: 0.4528 - val_macro_f1: 0.7437 - val_bal_acc: 0.7437 - val_mel_recall: 0.4528 - sec_per_epoch: 23.9157 - learning_rate: 3.6530e-05
+Epoch 17/40
+224/224 - 41s - 183ms/step - accuracy: 0.9170 - loss: 0.1937 - recall_mel: 0.8201 - val_accuracy: 0.8442 - val_loss: 0.5574 - val_recall_mel: 0.4843 - val_macro_f1: 0.7610 - val_bal_acc: 0.7620 - val_mel_recall: 0.4843 - sec_per_epoch: 40.6824 - learning_rate: 3.4635e-05
+Epoch 18/40
+224/224 - 23s - 102ms/step - accuracy: 0.9203 - loss: 0.1842 - recall_mel: 0.8314 - val_accuracy: 0.8519 - val_loss: 0.5297 - val_recall_mel: 0.5786 - val_macro_f1: 0.7701 - val_bal_acc: 0.7507 - val_mel_recall: 0.5786 - sec_per_epoch: 22.4610 - learning_rate: 3.2674e-05
+Epoch 19/40
+224/224 - 23s - 102ms/step - accuracy: 0.9281 - loss: 0.1723 - recall_mel: 0.8667 - val_accuracy: 0.8386 - val_loss: 0.5678 - val_recall_mel: 0.4906 - val_macro_f1: 0.7488 - val_bal_acc: 0.7649 - val_mel_recall: 0.4906 - sec_per_epoch: 22.8625 - learning_rate: 3.0662e-05
+Epoch 20/40
+224/224 - 23s - 102ms/step - accuracy: 0.9319 - loss: 0.1518 - recall_mel: 0.8503 - val_accuracy: 0.8239 - val_loss: 0.6828 - val_recall_mel: 0.4528 - val_macro_f1: 0.7155 - val_bal_acc: 0.7500 - val_mel_recall: 0.4528 - sec_per_epoch: 22.8488 - learning_rate: 2.8612e-05
+Epoch 21/40
+224/224 - 24s - 106ms/step - accuracy: 0.9397 - loss: 0.1353 - recall_mel: 0.8805 - val_accuracy: 0.8546 - val_loss: 0.6166 - val_recall_mel: 0.5157 - val_macro_f1: 0.7688 - val_bal_acc: 0.7600 - val_mel_recall: 0.5157 - sec_per_epoch: 23.6041 - learning_rate: 2.6540e-05
+Epoch 22/40
+224/224 - 24s - 106ms/step - accuracy: 0.9434 - loss: 0.1280 - recall_mel: 0.8805 - val_accuracy: 0.8386 - val_loss: 0.6363 - val_recall_mel: 0.4969 - val_macro_f1: 0.7428 - val_bal_acc: 0.7602 - val_mel_recall: 0.4969 - sec_per_epoch: 23.7466 - learning_rate: 2.4460e-05
+Epoch 23/40
+224/224 - 24s - 106ms/step - accuracy: 0.9508 - loss: 0.1195 - recall_mel: 0.9057 - val_accuracy: 0.8407 - val_loss: 0.6913 - val_recall_mel: 0.4465 - val_macro_f1: 0.7588 - val_bal_acc: 0.7552 - val_mel_recall: 0.4465 - sec_per_epoch: 23.6905 - learning_rate: 2.2388e-05
+Epoch 24/40
+224/224 - 23s - 103ms/step - accuracy: 0.9537 - loss: 0.1058 - recall_mel: 0.9044 - val_accuracy: 0.8435 - val_loss: 0.6732 - val_recall_mel: 0.4969 - val_macro_f1: 0.7401 - val_bal_acc: 0.7314 - val_mel_recall: 0.4969 - sec_per_epoch: 23.1719 - learning_rate: 2.0338e-05
+Epoch 25/40
+224/224 - 24s - 105ms/step - accuracy: 0.9555 - loss: 0.1016 - recall_mel: 0.9157 - val_accuracy: 0.8477 - val_loss: 0.7025 - val_recall_mel: 0.4717 - val_macro_f1: 0.7581 - val_bal_acc: 0.7588 - val_mel_recall: 0.4717 - sec_per_epoch: 23.5357 - learning_rate: 1.8326e-05
+Epoch 26/40
+224/224 - 24s - 106ms/step - accuracy: 0.9567 - loss: 0.0933 - recall_mel: 0.9195 - val_accuracy: 0.8463 - val_loss: 0.7228 - val_recall_mel: 0.4906 - val_macro_f1: 0.7590 - val_bal_acc: 0.7404 - val_mel_recall: 0.4906 - sec_per_epoch: 23.7399 - learning_rate: 1.6365e-05
+Epoch 27/40
+224/224 - 23s - 105ms/step - accuracy: 0.9613 - loss: 0.0865 - recall_mel: 0.9170 - val_accuracy: 0.8407 - val_loss: 0.7499 - val_recall_mel: 0.4403 - val_macro_f1: 0.7271 - val_bal_acc: 0.7266 - val_mel_recall: 0.4403 - sec_per_epoch: 23.4322 - learning_rate: 1.4470e-05
+Epoch 28/40
+224/224 - 23s - 102ms/step - accuracy: 0.9657 - loss: 0.0831 - recall_mel: 0.9258 - val_accuracy: 0.8484 - val_loss: 0.7526 - val_recall_mel: 0.4969 - val_macro_f1: 0.7527 - val_bal_acc: 0.7512 - val_mel_recall: 0.4969 - sec_per_epoch: 22.7522 - learning_rate: 1.2654e-05
+Epoch 29/40
+224/224 - 23s - 104ms/step - accuracy: 0.9671 - loss: 0.0706 - recall_mel: 0.9346 - val_accuracy: 0.8386 - val_loss: 0.7884 - val_recall_mel: 0.4340 - val_macro_f1: 0.7253 - val_bal_acc: 0.7251 - val_mel_recall: 0.4340 - sec_per_epoch: 23.2350 - learning_rate: 1.0931e-05
+Epoch 30/40
+224/224 - 24s - 106ms/step - accuracy: 0.9704 - loss: 0.0767 - recall_mel: 0.9396 - val_accuracy: 0.8519 - val_loss: 0.7804 - val_recall_mel: 0.4969 - val_macro_f1: 0.7498 - val_bal_acc: 0.7315 - val_mel_recall: 0.4969 - sec_per_epoch: 23.6300 - learning_rate: 9.3135e-06
+Epoch 31/40
+224/224 - 43s - 191ms/step - accuracy: 0.9706 - loss: 0.0651 - recall_mel: 0.9434 - val_accuracy: 0.8477 - val_loss: 0.8740 - val_recall_mel: 0.4214 - val_macro_f1: 0.7451 - val_bal_acc: 0.7321 - val_mel_recall: 0.4214 - sec_per_epoch: 42.8328 - learning_rate: 7.8121e-06
+Epoch 32/40
+224/224 - 43s - 190ms/step - accuracy: 0.9719 - loss: 0.0659 - recall_mel: 0.9434 - val_accuracy: 0.8491 - val_loss: 0.7597 - val_recall_mel: 0.5220 - val_macro_f1: 0.7592 - val_bal_acc: 0.7579 - val_mel_recall: 0.5220 - sec_per_epoch: 42.5041 - learning_rate: 6.4381e-06
+Epoch 33/40
+224/224 - 23s - 103ms/step - accuracy: 0.9718 - loss: 0.0620 - recall_mel: 0.9484 - val_accuracy: 0.8400 - val_loss: 0.7979 - val_recall_mel: 0.4843 - val_macro_f1: 0.7397 - val_bal_acc: 0.7491 - val_mel_recall: 0.4843 - sec_per_epoch: 22.9774 - learning_rate: 5.2015e-06
+Epoch 34/40
+224/224 - 23s - 105ms/step - accuracy: 0.9740 - loss: 0.0603 - recall_mel: 0.9371 - val_accuracy: 0.8428 - val_loss: 0.8028 - val_recall_mel: 0.4843 - val_macro_f1: 0.7500 - val_bal_acc: 0.7490 - val_mel_recall: 0.4843 - sec_per_epoch: 23.4941 - learning_rate: 4.1112e-06
+Epoch 35/40
+224/224 - 23s - 105ms/step - accuracy: 0.9743 - loss: 0.0532 - recall_mel: 0.9572 - val_accuracy: 0.8477 - val_loss: 0.8145 - val_recall_mel: 0.4717 - val_macro_f1: 0.7463 - val_bal_acc: 0.7453 - val_mel_recall: 0.4717 - sec_per_epoch: 23.4741 - learning_rate: 3.1749e-06
+Epoch 36/40
+224/224 - 24s - 105ms/step - accuracy: 0.9788 - loss: 0.0496 - recall_mel: 0.9635 - val_accuracy: 0.8484 - val_loss: 0.8324 - val_recall_mel: 0.4780 - val_macro_f1: 0.7565 - val_bal_acc: 0.7537 - val_mel_recall: 0.4780 - sec_per_epoch: 23.5175 - learning_rate: 2.3995e-06
+[DONE] mobilenetv3 seed42 (1449.1s, 28.31s/ep) | val_last: acc=0.8484, bal=0.7537, f1=0.7565, mel=0.4780 | val_best: acc=0.8519, f1=0.7701
+
+>>> [03/04] Procesando efficientnetv2s / efficientnetv2s (seed=42)
+
+========================================================================
+[START] arch=efficientnetv2s | seed=42 | recipe=pretrained_v2 | input=384 | batch_size=32 | 2026-11-03T19:32:47
+========================================================================
+/home/invitado/Escritorio/tesisGalvis/tesis/training/venv/lib/python3.12/site-packages/keras/src/trainers/epoch_iterator.py:74: UserWarning: `shuffle=True` was passed, but will be ignored since the data `x` was provided as a tf.data.Dataset. The Dataset is expected to already be shuffled (via `.shuffle(buffer_size)`).
+  self.data_adapter = data_adapters.get_data_adapter(
+Epoch 1/15
+224/224 - 70s - 311ms/step - accuracy: 0.6548 - loss: 1.1727 - recall_mel: 0.3069 - val_accuracy: 0.6813 - val_loss: 0.9072 - val_recall_mel: 0.5975 - val_macro_f1: 0.3783 - val_bal_acc: 0.3963 - val_mel_recall: 0.5975 - sec_per_epoch: 69.1716 - learning_rate: 3.0000e-04
+Epoch 2/15
+224/224 - 20s - 90ms/step - accuracy: 0.6800 - loss: 1.0130 - recall_mel: 0.3836 - val_accuracy: 0.7156 - val_loss: 0.8356 - val_recall_mel: 0.4403 - val_macro_f1: 0.4615 - val_bal_acc: 0.4656 - val_mel_recall: 0.4403 - sec_per_epoch: 19.4943 - learning_rate: 3.0000e-04
+Epoch 3/15
+224/224 - 43s - 194ms/step - accuracy: 0.6845 - loss: 0.9720 - recall_mel: 0.4214 - val_accuracy: 0.7205 - val_loss: 0.7731 - val_recall_mel: 0.5031 - val_macro_f1: 0.4783 - val_bal_acc: 0.4947 - val_mel_recall: 0.5031 - sec_per_epoch: 42.8601 - learning_rate: 3.0000e-04
+Epoch 4/15
+224/224 - 26s - 115ms/step - accuracy: 0.6954 - loss: 0.9238 - recall_mel: 0.3874 - val_accuracy: 0.6792 - val_loss: 0.8037 - val_recall_mel: 0.6478 - val_macro_f1: 0.4845 - val_bal_acc: 0.5083 - val_mel_recall: 0.6478 - sec_per_epoch: 25.1133 - learning_rate: 3.0000e-04
+Epoch 5/15
+224/224 - 44s - 195ms/step - accuracy: 0.7029 - loss: 0.8963 - recall_mel: 0.4440 - val_accuracy: 0.7310 - val_loss: 0.7572 - val_recall_mel: 0.5220 - val_macro_f1: 0.5142 - val_bal_acc: 0.5444 - val_mel_recall: 0.5220 - sec_per_epoch: 42.9978 - learning_rate: 3.0000e-04
+Epoch 6/15
+224/224 - 25s - 113ms/step - accuracy: 0.6994 - loss: 0.8854 - recall_mel: 0.4327 - val_accuracy: 0.6785 - val_loss: 0.7826 - val_recall_mel: 0.7421 - val_macro_f1: 0.5040 - val_bal_acc: 0.4998 - val_mel_recall: 0.7421 - sec_per_epoch: 25.3863 - learning_rate: 3.0000e-04
+Epoch 7/15
+224/224 - 26s - 118ms/step - accuracy: 0.7116 - loss: 0.8644 - recall_mel: 0.4579 - val_accuracy: 0.7058 - val_loss: 0.7355 - val_recall_mel: 0.6478 - val_macro_f1: 0.5218 - val_bal_acc: 0.5298 - val_mel_recall: 0.6478 - sec_per_epoch: 25.8920 - learning_rate: 3.0000e-04
+Epoch 8/15
+224/224 - 27s - 121ms/step - accuracy: 0.7116 - loss: 0.8592 - recall_mel: 0.4302 - val_accuracy: 0.7261 - val_loss: 0.7452 - val_recall_mel: 0.5031 - val_macro_f1: 0.5297 - val_bal_acc: 0.5788 - val_mel_recall: 0.5031 - sec_per_epoch: 26.0960 - learning_rate: 3.0000e-04
+Epoch 9/15
+224/224 - 27s - 120ms/step - accuracy: 0.7147 - loss: 0.8386 - recall_mel: 0.4579 - val_accuracy: 0.7512 - val_loss: 0.6878 - val_recall_mel: 0.5283 - val_macro_f1: 0.5313 - val_bal_acc: 0.5574 - val_mel_recall: 0.5283 - sec_per_epoch: 26.2633 - learning_rate: 3.0000e-04
+Epoch 10/15
+224/224 - 45s - 202ms/step - accuracy: 0.7141 - loss: 0.8380 - recall_mel: 0.4176 - val_accuracy: 0.7254 - val_loss: 0.7303 - val_recall_mel: 0.5723 - val_macro_f1: 0.5314 - val_bal_acc: 0.5755 - val_mel_recall: 0.5723 - sec_per_epoch: 44.7289 - learning_rate: 3.0000e-04
+Epoch 11/15
+224/224 - 46s - 204ms/step - accuracy: 0.7173 - loss: 0.8261 - recall_mel: 0.4579 - val_accuracy: 0.7652 - val_loss: 0.6841 - val_recall_mel: 0.4969 - val_macro_f1: 0.5646 - val_bal_acc: 0.5924 - val_mel_recall: 0.4969 - sec_per_epoch: 45.1462 - learning_rate: 3.0000e-04
+Epoch 12/15
+224/224 - 43s - 191ms/step - accuracy: 0.7226 - loss: 0.8124 - recall_mel: 0.4541 - val_accuracy: 0.7414 - val_loss: 0.7421 - val_recall_mel: 0.4591 - val_macro_f1: 0.5537 - val_bal_acc: 0.5975 - val_mel_recall: 0.4591 - sec_per_epoch: 42.6959 - learning_rate: 3.0000e-04
+Epoch 13/15
+224/224 - 26s - 116ms/step - accuracy: 0.7196 - loss: 0.8121 - recall_mel: 0.4440 - val_accuracy: 0.7547 - val_loss: 0.6990 - val_recall_mel: 0.5157 - val_macro_f1: 0.5780 - val_bal_acc: 0.6131 - val_mel_recall: 0.5157 - sec_per_epoch: 25.4258 - learning_rate: 3.0000e-04
+Epoch 14/15
+224/224 - 45s - 200ms/step - accuracy: 0.7215 - loss: 0.7974 - recall_mel: 0.4327 - val_accuracy: 0.7505 - val_loss: 0.6911 - val_recall_mel: 0.5346 - val_macro_f1: 0.5448 - val_bal_acc: 0.5820 - val_mel_recall: 0.5346 - sec_per_epoch: 44.7053 - learning_rate: 3.0000e-04
+Epoch 15/15
+224/224 - 26s - 114ms/step - accuracy: 0.7267 - loss: 0.8004 - recall_mel: 0.4654 - val_accuracy: 0.7638 - val_loss: 0.6634 - val_recall_mel: 0.5220 - val_macro_f1: 0.5716 - val_bal_acc: 0.5761 - val_mel_recall: 0.5220 - sec_per_epoch: 25.4995 - learning_rate: 3.0000e-04
+/home/invitado/Escritorio/tesisGalvis/tesis/training/venv/lib/python3.12/site-packages/keras/src/trainers/epoch_iterator.py:74: UserWarning: `shuffle=True` was passed, but will be ignored since the data `x` was provided as a tf.data.Dataset. The Dataset is expected to already be shuffled (via `.shuffle(buffer_size)`).
+  self.data_adapter = data_adapters.get_data_adapter(
+Epoch 1/40
+224/224 - 144s - 643ms/step - accuracy: 0.7433 - loss: 0.7224 - recall_mel: 0.4805 - val_accuracy: 0.7463 - val_loss: 0.6694 - val_recall_mel: 0.5409 - val_macro_f1: 0.6138 - val_bal_acc: 0.6472 - val_mel_recall: 0.5409 - sec_per_epoch: 142.9586 - learning_rate: 1.0000e-05
+Epoch 2/40
+224/224 - 31s - 140ms/step - accuracy: 0.7619 - loss: 0.6492 - recall_mel: 0.4792 - val_accuracy: 0.7841 - val_loss: 0.5873 - val_recall_mel: 0.3270 - val_macro_f1: 0.6051 - val_bal_acc: 0.6770 - val_mel_recall: 0.3270 - sec_per_epoch: 31.2952 - learning_rate: 3.0000e-05
+Epoch 3/40
+224/224 - 33s - 146ms/step - accuracy: 0.7848 - loss: 0.5751 - recall_mel: 0.5384 - val_accuracy: 0.7848 - val_loss: 0.5394 - val_recall_mel: 0.6792 - val_macro_f1: 0.6785 - val_bal_acc: 0.7224 - val_mel_recall: 0.6792 - sec_per_epoch: 31.5550 - learning_rate: 5.0000e-05
+Epoch 4/40
+224/224 - 33s - 147ms/step - accuracy: 0.8044 - loss: 0.4929 - recall_mel: 0.5925 - val_accuracy: 0.7966 - val_loss: 0.5392 - val_recall_mel: 0.5723 - val_macro_f1: 0.6804 - val_bal_acc: 0.7269 - val_mel_recall: 0.5723 - sec_per_epoch: 31.8188 - learning_rate: 4.9912e-05
+Epoch 5/40
+224/224 - 33s - 149ms/step - accuracy: 0.8374 - loss: 0.4126 - recall_mel: 0.6491 - val_accuracy: 0.7820 - val_loss: 0.6089 - val_recall_mel: 0.6226 - val_macro_f1: 0.6988 - val_bal_acc: 0.7575 - val_mel_recall: 0.6226 - sec_per_epoch: 32.3787 - learning_rate: 4.9648e-05
+Epoch 6/40
+224/224 - 32s - 144ms/step - accuracy: 0.8561 - loss: 0.3549 - recall_mel: 0.6717 - val_accuracy: 0.8064 - val_loss: 0.5258 - val_recall_mel: 0.5535 - val_macro_f1: 0.6816 - val_bal_acc: 0.7278 - val_mel_recall: 0.5535 - sec_per_epoch: 32.1925 - learning_rate: 4.9209e-05
+Epoch 7/40
+224/224 - 33s - 148ms/step - accuracy: 0.8798 - loss: 0.2912 - recall_mel: 0.7283 - val_accuracy: 0.8141 - val_loss: 0.5329 - val_recall_mel: 0.6164 - val_macro_f1: 0.7183 - val_bal_acc: 0.7513 - val_mel_recall: 0.6164 - sec_per_epoch: 32.0698 - learning_rate: 4.8600e-05
+Epoch 8/40
+224/224 - 32s - 142ms/step - accuracy: 0.8866 - loss: 0.2612 - recall_mel: 0.7459 - val_accuracy: 0.8148 - val_loss: 0.5159 - val_recall_mel: 0.6415 - val_macro_f1: 0.7168 - val_bal_acc: 0.7226 - val_mel_recall: 0.6415 - sec_per_epoch: 31.7930 - learning_rate: 4.7825e-05
+Epoch 9/40
+224/224 - 33s - 145ms/step - accuracy: 0.8999 - loss: 0.2224 - recall_mel: 0.7736 - val_accuracy: 0.8267 - val_loss: 0.5289 - val_recall_mel: 0.5975 - val_macro_f1: 0.7205 - val_bal_acc: 0.7091 - val_mel_recall: 0.5975 - sec_per_epoch: 31.5376 - learning_rate: 4.6889e-05
+Epoch 10/40
+224/224 - 31s - 141ms/step - accuracy: 0.9164 - loss: 0.1980 - recall_mel: 0.8101 - val_accuracy: 0.8176 - val_loss: 0.5705 - val_recall_mel: 0.5535 - val_macro_f1: 0.7189 - val_bal_acc: 0.7224 - val_mel_recall: 0.5535 - sec_per_epoch: 31.4714 - learning_rate: 4.5798e-05
+Epoch 11/40
+224/224 - 33s - 146ms/step - accuracy: 0.9269 - loss: 0.1751 - recall_mel: 0.8453 - val_accuracy: 0.8421 - val_loss: 0.5263 - val_recall_mel: 0.6226 - val_macro_f1: 0.7583 - val_bal_acc: 0.7532 - val_mel_recall: 0.6226 - sec_per_epoch: 31.7474 - learning_rate: 4.4562e-05
+Epoch 12/40
+224/224 - 32s - 142ms/step - accuracy: 0.9347 - loss: 0.1486 - recall_mel: 0.8579 - val_accuracy: 0.8281 - val_loss: 0.6220 - val_recall_mel: 0.5094 - val_macro_f1: 0.7082 - val_bal_acc: 0.7190 - val_mel_recall: 0.5094 - sec_per_epoch: 31.7674 - learning_rate: 4.3188e-05
+Epoch 13/40
+224/224 - 32s - 141ms/step - accuracy: 0.9413 - loss: 0.1295 - recall_mel: 0.8730 - val_accuracy: 0.7987 - val_loss: 0.6487 - val_recall_mel: 0.7358 - val_macro_f1: 0.7296 - val_bal_acc: 0.7247 - val_mel_recall: 0.7358 - sec_per_epoch: 31.6445 - learning_rate: 4.1687e-05
+Epoch 14/40
+224/224 - 32s - 142ms/step - accuracy: 0.9483 - loss: 0.1067 - recall_mel: 0.8855 - val_accuracy: 0.8421 - val_loss: 0.6273 - val_recall_mel: 0.5346 - val_macro_f1: 0.7298 - val_bal_acc: 0.7160 - val_mel_recall: 0.5346 - sec_per_epoch: 31.7327 - learning_rate: 4.0069e-05
+Epoch 15/40
+224/224 - 32s - 141ms/step - accuracy: 0.9610 - loss: 0.0912 - recall_mel: 0.9182 - val_accuracy: 0.8176 - val_loss: 0.6719 - val_recall_mel: 0.5220 - val_macro_f1: 0.7316 - val_bal_acc: 0.7452 - val_mel_recall: 0.5220 - sec_per_epoch: 31.6441 - learning_rate: 3.8346e-05
+Epoch 16/40
+224/224 - 32s - 144ms/step - accuracy: 0.9625 - loss: 0.0858 - recall_mel: 0.9195 - val_accuracy: 0.8330 - val_loss: 0.6549 - val_recall_mel: 0.5912 - val_macro_f1: 0.7548 - val_bal_acc: 0.7527 - val_mel_recall: 0.5912 - sec_per_epoch: 32.3517 - learning_rate: 3.6530e-05
+Epoch 17/40
+224/224 - 31s - 141ms/step - accuracy: 0.9655 - loss: 0.0724 - recall_mel: 0.9258 - val_accuracy: 0.8386 - val_loss: 0.7879 - val_recall_mel: 0.4906 - val_macro_f1: 0.7234 - val_bal_acc: 0.6882 - val_mel_recall: 0.4906 - sec_per_epoch: 31.4942 - learning_rate: 3.4635e-05
+Epoch 18/40
+224/224 - 32s - 142ms/step - accuracy: 0.9694 - loss: 0.0678 - recall_mel: 0.9421 - val_accuracy: 0.8358 - val_loss: 0.7737 - val_recall_mel: 0.6038 - val_macro_f1: 0.7498 - val_bal_acc: 0.7590 - val_mel_recall: 0.6038 - sec_per_epoch: 31.7032 - learning_rate: 3.2674e-05
+Epoch 19/40
+224/224 - 32s - 141ms/step - accuracy: 0.9715 - loss: 0.0563 - recall_mel: 0.9358 - val_accuracy: 0.8316 - val_loss: 0.7470 - val_recall_mel: 0.5597 - val_macro_f1: 0.7333 - val_bal_acc: 0.7233 - val_mel_recall: 0.5597 - sec_per_epoch: 31.6501 - learning_rate: 3.0662e-05
+Epoch 20/40
+224/224 - 31s - 140ms/step - accuracy: 0.9789 - loss: 0.0457 - recall_mel: 0.9509 - val_accuracy: 0.8295 - val_loss: 0.8932 - val_recall_mel: 0.5912 - val_macro_f1: 0.7275 - val_bal_acc: 0.7510 - val_mel_recall: 0.5912 - sec_per_epoch: 31.3764 - learning_rate: 2.8612e-05
+Epoch 21/40
+224/224 - 32s - 141ms/step - accuracy: 0.9772 - loss: 0.0504 - recall_mel: 0.9610 - val_accuracy: 0.8379 - val_loss: 0.8851 - val_recall_mel: 0.5597 - val_macro_f1: 0.7262 - val_bal_acc: 0.7360 - val_mel_recall: 0.5597 - sec_per_epoch: 31.4359 - learning_rate: 2.6540e-05
+Epoch 22/40
+224/224 - 32s - 142ms/step - accuracy: 0.9794 - loss: 0.0485 - recall_mel: 0.9597 - val_accuracy: 0.8393 - val_loss: 0.7620 - val_recall_mel: 0.5157 - val_macro_f1: 0.7346 - val_bal_acc: 0.7113 - val_mel_recall: 0.5157 - sec_per_epoch: 31.7126 - learning_rate: 2.4460e-05
+Epoch 23/40
+224/224 - 32s - 141ms/step - accuracy: 0.9867 - loss: 0.0309 - recall_mel: 0.9748 - val_accuracy: 0.8428 - val_loss: 0.9128 - val_recall_mel: 0.5157 - val_macro_f1: 0.7271 - val_bal_acc: 0.7398 - val_mel_recall: 0.5157 - sec_per_epoch: 31.6041 - learning_rate: 2.2388e-05
+Epoch 24/40
+224/224 - 31s - 140ms/step - accuracy: 0.9855 - loss: 0.0334 - recall_mel: 0.9686 - val_accuracy: 0.8400 - val_loss: 0.8070 - val_recall_mel: 0.5220 - val_macro_f1: 0.7346 - val_bal_acc: 0.7198 - val_mel_recall: 0.5220 - sec_per_epoch: 31.2965 - learning_rate: 2.0338e-05
+Epoch 25/40
+224/224 - 31s - 140ms/step - accuracy: 0.9891 - loss: 0.0254 - recall_mel: 0.9824 - val_accuracy: 0.8379 - val_loss: 0.9368 - val_recall_mel: 0.4717 - val_macro_f1: 0.6897 - val_bal_acc: 0.6876 - val_mel_recall: 0.4717 - sec_per_epoch: 31.4207 - learning_rate: 1.8326e-05
+Epoch 26/40
+224/224 - 31s - 140ms/step - accuracy: 0.9895 - loss: 0.0214 - recall_mel: 0.9824 - val_accuracy: 0.8365 - val_loss: 0.9084 - val_recall_mel: 0.5094 - val_macro_f1: 0.7294 - val_bal_acc: 0.7156 - val_mel_recall: 0.5094 - sec_per_epoch: 31.3292 - learning_rate: 1.6365e-05
+Epoch 27/40
+224/224 - 32s - 141ms/step - accuracy: 0.9926 - loss: 0.0162 - recall_mel: 0.9874 - val_accuracy: 0.8421 - val_loss: 1.0558 - val_recall_mel: 0.4780 - val_macro_f1: 0.7351 - val_bal_acc: 0.7338 - val_mel_recall: 0.4780 - sec_per_epoch: 31.5357 - learning_rate: 1.4470e-05
+Epoch 28/40
+224/224 - 32s - 142ms/step - accuracy: 0.9913 - loss: 0.0180 - recall_mel: 0.9811 - val_accuracy: 0.8281 - val_loss: 1.0241 - val_recall_mel: 0.5220 - val_macro_f1: 0.7268 - val_bal_acc: 0.7354 - val_mel_recall: 0.5220 - sec_per_epoch: 31.8357 - learning_rate: 1.2654e-05
+Epoch 29/40
+224/224 - 31s - 140ms/step - accuracy: 0.9925 - loss: 0.0158 - recall_mel: 0.9836 - val_accuracy: 0.8400 - val_loss: 1.0320 - val_recall_mel: 0.5346 - val_macro_f1: 0.7343 - val_bal_acc: 0.7426 - val_mel_recall: 0.5346 - sec_per_epoch: 31.4016 - learning_rate: 1.0931e-05
+Epoch 30/40
+224/224 - 31s - 140ms/step - accuracy: 0.9938 - loss: 0.0140 - recall_mel: 0.9862 - val_accuracy: 0.8463 - val_loss: 0.9906 - val_recall_mel: 0.5094 - val_macro_f1: 0.7434 - val_bal_acc: 0.7427 - val_mel_recall: 0.5094 - sec_per_epoch: 31.3511 - learning_rate: 9.3135e-06
+Epoch 31/40
+224/224 - 31s - 140ms/step - accuracy: 0.9954 - loss: 0.0099 - recall_mel: 0.9925 - val_accuracy: 0.8470 - val_loss: 1.0505 - val_recall_mel: 0.5031 - val_macro_f1: 0.7428 - val_bal_acc: 0.7372 - val_mel_recall: 0.5031 - sec_per_epoch: 31.3261 - learning_rate: 7.8121e-06
+Epoch 32/40
+224/224 - 31s - 140ms/step - accuracy: 0.9961 - loss: 0.0105 - recall_mel: 0.9950 - val_accuracy: 0.8358 - val_loss: 1.0546 - val_recall_mel: 0.5346 - val_macro_f1: 0.7268 - val_bal_acc: 0.7085 - val_mel_recall: 0.5346 - sec_per_epoch: 31.4508 - learning_rate: 6.4381e-06
+Epoch 33/40
+224/224 - 31s - 140ms/step - accuracy: 0.9952 - loss: 0.0100 - recall_mel: 0.9925 - val_accuracy: 0.8435 - val_loss: 1.0665 - val_recall_mel: 0.5220 - val_macro_f1: 0.7502 - val_bal_acc: 0.7280 - val_mel_recall: 0.5220 - sec_per_epoch: 31.4124 - learning_rate: 5.2015e-06
+Epoch 34/40
+224/224 - 31s - 140ms/step - accuracy: 0.9948 - loss: 0.0131 - recall_mel: 0.9874 - val_accuracy: 0.8358 - val_loss: 1.0536 - val_recall_mel: 0.5472 - val_macro_f1: 0.7533 - val_bal_acc: 0.7561 - val_mel_recall: 0.5472 - sec_per_epoch: 31.3020 - learning_rate: 4.1112e-06
+Epoch 35/40
+224/224 - 31s - 140ms/step - accuracy: 0.9959 - loss: 0.0094 - recall_mel: 0.9937 - val_accuracy: 0.8407 - val_loss: 1.0474 - val_recall_mel: 0.5031 - val_macro_f1: 0.7431 - val_bal_acc: 0.7288 - val_mel_recall: 0.5031 - sec_per_epoch: 31.2977 - learning_rate: 3.1749e-06
+Epoch 36/40
+224/224 - 32s - 141ms/step - accuracy: 0.9966 - loss: 0.0070 - recall_mel: 0.9925 - val_accuracy: 0.8435 - val_loss: 1.0343 - val_recall_mel: 0.5220 - val_macro_f1: 0.7435 - val_bal_acc: 0.7342 - val_mel_recall: 0.5220 - sec_per_epoch: 31.5366 - learning_rate: 2.3995e-06
+Epoch 37/40
+224/224 - 31s - 140ms/step - accuracy: 0.9973 - loss: 0.0069 - recall_mel: 0.9937 - val_accuracy: 0.8428 - val_loss: 1.0537 - val_recall_mel: 0.5409 - val_macro_f1: 0.7339 - val_bal_acc: 0.7251 - val_mel_recall: 0.5409 - sec_per_epoch: 31.2931 - learning_rate: 1.7905e-06
+Epoch 38/40
+224/224 - 31s - 140ms/step - accuracy: 0.9962 - loss: 0.0090 - recall_mel: 0.9925 - val_accuracy: 0.8470 - val_loss: 1.0387 - val_recall_mel: 0.5094 - val_macro_f1: 0.7443 - val_bal_acc: 0.7426 - val_mel_recall: 0.5094 - sec_per_epoch: 31.2640 - learning_rate: 1.3524e-06
+Epoch 39/40
+224/224 - 31s - 140ms/step - accuracy: 0.9958 - loss: 0.0113 - recall_mel: 0.9925 - val_accuracy: 0.8435 - val_loss: 1.0477 - val_recall_mel: 0.5094 - val_macro_f1: 0.7540 - val_bal_acc: 0.7547 - val_mel_recall: 0.5094 - sec_per_epoch: 31.3806 - learning_rate: 1.0883e-06
+Epoch 40/40
+224/224 - 31s - 140ms/step - accuracy: 0.9971 - loss: 0.0067 - recall_mel: 0.9962 - val_accuracy: 0.8463 - val_loss: 1.0513 - val_recall_mel: 0.4906 - val_macro_f1: 0.7485 - val_bal_acc: 0.7491 - val_mel_recall: 0.4906 - sec_per_epoch: 31.4364 - learning_rate: 1.0000e-06
+[DONE] efficientnetv2s seed42 (1921.0s, 34.66s/ep) | val_last: acc=0.8463, bal=0.7491, f1=0.7485, mel=0.4906 | val_best: acc=0.8421, f1=0.7583
+
+>>> [04/04] Procesando convnext_tiny / convnext_tiny (seed=42)
+E0000 00:00:1793754306.830636   33154 util.cc:131] oneDNN supports DT_HALF only on platforms with AVX-512. Falling back to the default Eigen-based implementation if present.
+
+========================================================================
+[START] arch=convnext_tiny | seed=42 | recipe=pretrained_v2 | input=384 | batch_size=32 | 2026-11-03T20:05:07
+========================================================================
+/home/invitado/Escritorio/tesisGalvis/tesis/training/venv/lib/python3.12/site-packages/keras/src/trainers/epoch_iterator.py:74: UserWarning: `shuffle=True` was passed, but will be ignored since the data `x` was provided as a tf.data.Dataset. The Dataset is expected to already be shuffled (via `.shuffle(buffer_size)`).
+  self.data_adapter = data_adapters.get_data_adapter(
+Epoch 1/15
+224/224 - 54s - 240ms/step - accuracy: 0.6334 - loss: 1.2064 - recall_mel: 0.3119 - val_accuracy: 0.6730 - val_loss: 0.9998 - val_recall_mel: 0.3836 - val_macro_f1: 0.3235 - val_bal_acc: 0.3408 - val_mel_recall: 0.3836 - sec_per_epoch: 53.5347 - learning_rate: 3.0000e-04
+Epoch 2/15
+224/224 - 20s - 89ms/step - accuracy: 0.6787 - loss: 1.0369 - recall_mel: 0.3421 - val_accuracy: 0.6981 - val_loss: 0.8699 - val_recall_mel: 0.3145 - val_macro_f1: 0.3389 - val_bal_acc: 0.3289 - val_mel_recall: 0.3145 - sec_per_epoch: 19.6310 - learning_rate: 3.0000e-04
+Epoch 3/15
+224/224 - 19s - 85ms/step - accuracy: 0.6913 - loss: 0.9774 - recall_mel: 0.3962 - val_accuracy: 0.7079 - val_loss: 0.7844 - val_recall_mel: 0.1887 - val_macro_f1: 0.3221 - val_bal_acc: 0.2941 - val_mel_recall: 0.1887 - sec_per_epoch: 18.9544 - learning_rate: 3.0000e-04
+Epoch 4/15
+224/224 - 22s - 100ms/step - accuracy: 0.6938 - loss: 0.9334 - recall_mel: 0.3849 - val_accuracy: 0.6597 - val_loss: 0.8669 - val_recall_mel: 0.5849 - val_macro_f1: 0.3474 - val_bal_acc: 0.3432 - val_mel_recall: 0.5849 - sec_per_epoch: 21.8707 - learning_rate: 3.0000e-04
+Epoch 5/15
+224/224 - 19s - 84ms/step - accuracy: 0.7036 - loss: 0.8951 - recall_mel: 0.4025 - val_accuracy: 0.6855 - val_loss: 0.8915 - val_recall_mel: 0.4277 - val_macro_f1: 0.4347 - val_bal_acc: 0.4814 - val_mel_recall: 0.4277 - sec_per_epoch: 18.5112 - learning_rate: 3.0000e-04
+Epoch 6/15
+224/224 - 21s - 93ms/step - accuracy: 0.7036 - loss: 0.8873 - recall_mel: 0.4151 - val_accuracy: 0.6799 - val_loss: 0.8327 - val_recall_mel: 0.5031 - val_macro_f1: 0.4291 - val_bal_acc: 0.4568 - val_mel_recall: 0.5031 - sec_per_epoch: 20.8264 - learning_rate: 3.0000e-04
+Epoch 7/15
+224/224 - 19s - 83ms/step - accuracy: 0.7235 - loss: 0.8472 - recall_mel: 0.4528 - val_accuracy: 0.6953 - val_loss: 0.7944 - val_recall_mel: 0.5031 - val_macro_f1: 0.4292 - val_bal_acc: 0.4440 - val_mel_recall: 0.5031 - sec_per_epoch: 18.5049 - learning_rate: 3.0000e-04
+Epoch 8/15
+224/224 - 19s - 83ms/step - accuracy: 0.7094 - loss: 0.8580 - recall_mel: 0.4415 - val_accuracy: 0.6904 - val_loss: 0.8103 - val_recall_mel: 0.4969 - val_macro_f1: 0.4327 - val_bal_acc: 0.4759 - val_mel_recall: 0.4969 - sec_per_epoch: 18.6548 - learning_rate: 3.0000e-04
+Epoch 9/15
+224/224 - 19s - 84ms/step - accuracy: 0.7177 - loss: 0.8336 - recall_mel: 0.4516 - val_accuracy: 0.7079 - val_loss: 0.7970 - val_recall_mel: 0.4780 - val_macro_f1: 0.4482 - val_bal_acc: 0.4779 - val_mel_recall: 0.4780 - sec_per_epoch: 18.5392 - learning_rate: 3.0000e-04
+Epoch 10/15
+224/224 - 21s - 93ms/step - accuracy: 0.7137 - loss: 0.8276 - recall_mel: 0.4277 - val_accuracy: 0.6946 - val_loss: 0.7925 - val_recall_mel: 0.5283 - val_macro_f1: 0.4473 - val_bal_acc: 0.4873 - val_mel_recall: 0.5283 - sec_per_epoch: 20.7343 - learning_rate: 3.0000e-04
+Epoch 11/15
+224/224 - 19s - 85ms/step - accuracy: 0.7212 - loss: 0.7986 - recall_mel: 0.4440 - val_accuracy: 0.7282 - val_loss: 0.7820 - val_recall_mel: 0.3522 - val_macro_f1: 0.4635 - val_bal_acc: 0.4971 - val_mel_recall: 0.3522 - sec_per_epoch: 18.8324 - learning_rate: 3.0000e-04
+Epoch 12/15
+224/224 - 21s - 94ms/step - accuracy: 0.7256 - loss: 0.8038 - recall_mel: 0.4553 - val_accuracy: 0.6939 - val_loss: 0.8421 - val_recall_mel: 0.4591 - val_macro_f1: 0.4671 - val_bal_acc: 0.5297 - val_mel_recall: 0.4591 - sec_per_epoch: 20.6732 - learning_rate: 3.0000e-04
+Epoch 13/15
+224/224 - 21s - 96ms/step - accuracy: 0.7317 - loss: 0.7912 - recall_mel: 0.4855 - val_accuracy: 0.7170 - val_loss: 0.7684 - val_recall_mel: 0.4654 - val_macro_f1: 0.4829 - val_bal_acc: 0.5098 - val_mel_recall: 0.4654 - sec_per_epoch: 21.2014 - learning_rate: 3.0000e-04
+Epoch 14/15
+224/224 - 21s - 94ms/step - accuracy: 0.7295 - loss: 0.7781 - recall_mel: 0.4503 - val_accuracy: 0.7219 - val_loss: 0.7698 - val_recall_mel: 0.4654 - val_macro_f1: 0.4703 - val_bal_acc: 0.5141 - val_mel_recall: 0.4654 - sec_per_epoch: 20.9778 - learning_rate: 3.0000e-04
+Epoch 15/15
+224/224 - 21s - 94ms/step - accuracy: 0.7342 - loss: 0.7788 - recall_mel: 0.4717 - val_accuracy: 0.7184 - val_loss: 0.7510 - val_recall_mel: 0.4780 - val_macro_f1: 0.4874 - val_bal_acc: 0.5149 - val_mel_recall: 0.4780 - sec_per_epoch: 20.7848 - learning_rate: 3.0000e-04
+/home/invitado/Escritorio/tesisGalvis/tesis/training/venv/lib/python3.12/site-packages/keras/src/trainers/epoch_iterator.py:74: UserWarning: `shuffle=True` was passed, but will be ignored since the data `x` was provided as a tf.data.Dataset. The Dataset is expected to already be shuffled (via `.shuffle(buffer_size)`).
+  self.data_adapter = data_adapters.get_data_adapter(
+Epoch 1/40
+224/224 - 149s - 666ms/step - accuracy: 0.7498 - loss: 0.7077 - recall_mel: 0.5107 - val_accuracy: 0.7289 - val_loss: 0.7082 - val_recall_mel: 0.5849 - val_macro_f1: 0.5421 - val_bal_acc: 0.5823 - val_mel_recall: 0.5849 - sec_per_epoch: 148.2151 - learning_rate: 1.0000e-05
+Epoch 2/40
+224/224 - 40s - 180ms/step - accuracy: 0.7609 - loss: 0.6484 - recall_mel: 0.4969 - val_accuracy: 0.7568 - val_loss: 0.6706 - val_recall_mel: 0.5157 - val_macro_f1: 0.5903 - val_bal_acc: 0.6807 - val_mel_recall: 0.5157 - sec_per_epoch: 39.4600 - learning_rate: 3.0000e-05
+Epoch 3/40
+224/224 - 41s - 183ms/step - accuracy: 0.7818 - loss: 0.5889 - recall_mel: 0.5233 - val_accuracy: 0.7687 - val_loss: 0.5842 - val_recall_mel: 0.6667 - val_macro_f1: 0.6626 - val_bal_acc: 0.7032 - val_mel_recall: 0.6667 - sec_per_epoch: 40.1231 - learning_rate: 5.0000e-05
+Epoch 4/40
+224/224 - 41s - 183ms/step - accuracy: 0.8043 - loss: 0.5083 - recall_mel: 0.5811 - val_accuracy: 0.7883 - val_loss: 0.5317 - val_recall_mel: 0.5912 - val_macro_f1: 0.6879 - val_bal_acc: 0.7039 - val_mel_recall: 0.5912 - sec_per_epoch: 40.1270 - learning_rate: 4.9912e-05
+Epoch 5/40
+224/224 - 41s - 184ms/step - accuracy: 0.8300 - loss: 0.4304 - recall_mel: 0.6314 - val_accuracy: 0.7624 - val_loss: 0.5744 - val_recall_mel: 0.6792 - val_macro_f1: 0.7058 - val_bal_acc: 0.7315 - val_mel_recall: 0.6792 - sec_per_epoch: 40.3537 - learning_rate: 4.9648e-05
+Epoch 6/40
+224/224 - 41s - 185ms/step - accuracy: 0.8575 - loss: 0.3622 - recall_mel: 0.6654 - val_accuracy: 0.8113 - val_loss: 0.5074 - val_recall_mel: 0.5031 - val_macro_f1: 0.7042 - val_bal_acc: 0.7491 - val_mel_recall: 0.5031 - sec_per_epoch: 41.3672 - learning_rate: 4.9209e-05
+Epoch 7/40
+224/224 - 41s - 185ms/step - accuracy: 0.8754 - loss: 0.2961 - recall_mel: 0.7233 - val_accuracy: 0.8099 - val_loss: 0.5331 - val_recall_mel: 0.5031 - val_macro_f1: 0.7153 - val_bal_acc: 0.7296 - val_mel_recall: 0.5031 - sec_per_epoch: 40.2962 - learning_rate: 4.8600e-05
+Epoch 8/40
+224/224 - 40s - 179ms/step - accuracy: 0.8900 - loss: 0.2556 - recall_mel: 0.7673 - val_accuracy: 0.8288 - val_loss: 0.4801 - val_recall_mel: 0.5535 - val_macro_f1: 0.7126 - val_bal_acc: 0.7597 - val_mel_recall: 0.5535 - sec_per_epoch: 40.0383 - learning_rate: 4.7825e-05
+Epoch 9/40
+224/224 - 41s - 183ms/step - accuracy: 0.9104 - loss: 0.2057 - recall_mel: 0.7874 - val_accuracy: 0.8281 - val_loss: 0.4898 - val_recall_mel: 0.5597 - val_macro_f1: 0.7365 - val_bal_acc: 0.7600 - val_mel_recall: 0.5597 - sec_per_epoch: 40.0147 - learning_rate: 4.6889e-05
+Epoch 10/40
+224/224 - 41s - 185ms/step - accuracy: 0.9184 - loss: 0.1802 - recall_mel: 0.8176 - val_accuracy: 0.8029 - val_loss: 0.5548 - val_recall_mel: 0.6289 - val_macro_f1: 0.7419 - val_bal_acc: 0.7501 - val_mel_recall: 0.6289 - sec_per_epoch: 40.5242 - learning_rate: 4.5798e-05
+Epoch 11/40
+224/224 - 40s - 180ms/step - accuracy: 0.9314 - loss: 0.1584 - recall_mel: 0.8604 - val_accuracy: 0.8281 - val_loss: 0.5222 - val_recall_mel: 0.5660 - val_macro_f1: 0.7196 - val_bal_acc: 0.7442 - val_mel_recall: 0.5660 - sec_per_epoch: 40.3344 - learning_rate: 4.4562e-05
+Epoch 12/40
+224/224 - 41s - 184ms/step - accuracy: 0.9416 - loss: 0.1315 - recall_mel: 0.8667 - val_accuracy: 0.8393 - val_loss: 0.5200 - val_recall_mel: 0.4780 - val_macro_f1: 0.7432 - val_bal_acc: 0.7531 - val_mel_recall: 0.4780 - sec_per_epoch: 40.2879 - learning_rate: 4.3188e-05
+Epoch 13/40
+224/224 - 40s - 180ms/step - accuracy: 0.9494 - loss: 0.1099 - recall_mel: 0.8918 - val_accuracy: 0.7945 - val_loss: 0.6358 - val_recall_mel: 0.6478 - val_macro_f1: 0.7254 - val_bal_acc: 0.7668 - val_mel_recall: 0.6478 - sec_per_epoch: 40.2814 - learning_rate: 4.1687e-05
+Epoch 14/40
+224/224 - 40s - 180ms/step - accuracy: 0.9536 - loss: 0.0994 - recall_mel: 0.9119 - val_accuracy: 0.8358 - val_loss: 0.5780 - val_recall_mel: 0.5094 - val_macro_f1: 0.7075 - val_bal_acc: 0.7189 - val_mel_recall: 0.5094 - sec_per_epoch: 40.3189 - learning_rate: 4.0069e-05
+Epoch 15/40
+224/224 - 40s - 180ms/step - accuracy: 0.9671 - loss: 0.0771 - recall_mel: 0.9396 - val_accuracy: 0.8001 - val_loss: 0.6803 - val_recall_mel: 0.4906 - val_macro_f1: 0.6906 - val_bal_acc: 0.7309 - val_mel_recall: 0.4906 - sec_per_epoch: 40.2276 - learning_rate: 3.8346e-05
+Epoch 16/40
+224/224 - 40s - 180ms/step - accuracy: 0.9723 - loss: 0.0635 - recall_mel: 0.9409 - val_accuracy: 0.8253 - val_loss: 0.6015 - val_recall_mel: 0.5912 - val_macro_f1: 0.7248 - val_bal_acc: 0.6948 - val_mel_recall: 0.5912 - sec_per_epoch: 40.2600 - learning_rate: 3.6530e-05
+Epoch 17/40
+224/224 - 40s - 178ms/step - accuracy: 0.9729 - loss: 0.0587 - recall_mel: 0.9522 - val_accuracy: 0.8211 - val_loss: 0.6518 - val_recall_mel: 0.4969 - val_macro_f1: 0.7056 - val_bal_acc: 0.7318 - val_mel_recall: 0.4969 - sec_per_epoch: 39.9151 - learning_rate: 3.4635e-05
+Epoch 18/40
+224/224 - 40s - 178ms/step - accuracy: 0.9811 - loss: 0.0416 - recall_mel: 0.9648 - val_accuracy: 0.8127 - val_loss: 0.7011 - val_recall_mel: 0.6038 - val_macro_f1: 0.7102 - val_bal_acc: 0.7224 - val_mel_recall: 0.6038 - sec_per_epoch: 39.9087 - learning_rate: 3.2674e-05
+Epoch 19/40
+224/224 - 40s - 178ms/step - accuracy: 0.9806 - loss: 0.0449 - recall_mel: 0.9623 - val_accuracy: 0.8099 - val_loss: 0.8345 - val_recall_mel: 0.4717 - val_macro_f1: 0.7305 - val_bal_acc: 0.7461 - val_mel_recall: 0.4717 - sec_per_epoch: 39.8813 - learning_rate: 3.0662e-05
+Epoch 20/40
+224/224 - 40s - 178ms/step - accuracy: 0.9866 - loss: 0.0320 - recall_mel: 0.9711 - val_accuracy: 0.8092 - val_loss: 0.7622 - val_recall_mel: 0.5975 - val_macro_f1: 0.7076 - val_bal_acc: 0.7179 - val_mel_recall: 0.5975 - sec_per_epoch: 39.8150 - learning_rate: 2.8612e-05
+Epoch 21/40
+224/224 - 40s - 179ms/step - accuracy: 0.9855 - loss: 0.0315 - recall_mel: 0.9648 - val_accuracy: 0.8141 - val_loss: 0.7689 - val_recall_mel: 0.5409 - val_macro_f1: 0.6892 - val_bal_acc: 0.6835 - val_mel_recall: 0.5409 - sec_per_epoch: 39.9976 - learning_rate: 2.6540e-05
+Epoch 22/40
+224/224 - 40s - 178ms/step - accuracy: 0.9880 - loss: 0.0266 - recall_mel: 0.9698 - val_accuracy: 0.8197 - val_loss: 0.7698 - val_recall_mel: 0.4780 - val_macro_f1: 0.7038 - val_bal_acc: 0.7364 - val_mel_recall: 0.4780 - sec_per_epoch: 39.8445 - learning_rate: 2.4460e-05
+Epoch 23/40
+224/224 - 41s - 181ms/step - accuracy: 0.9888 - loss: 0.0260 - recall_mel: 0.9786 - val_accuracy: 0.8421 - val_loss: 0.7299 - val_recall_mel: 0.4780 - val_macro_f1: 0.7528 - val_bal_acc: 0.7526 - val_mel_recall: 0.4780 - sec_per_epoch: 39.6032 - learning_rate: 2.2388e-05
+Epoch 24/40
+224/224 - 40s - 180ms/step - accuracy: 0.9940 - loss: 0.0151 - recall_mel: 0.9925 - val_accuracy: 0.8344 - val_loss: 0.7503 - val_recall_mel: 0.5346 - val_macro_f1: 0.7558 - val_bal_acc: 0.7616 - val_mel_recall: 0.5346 - sec_per_epoch: 39.3504 - learning_rate: 2.0338e-05
+Epoch 25/40
+224/224 - 39s - 175ms/step - accuracy: 0.9948 - loss: 0.0131 - recall_mel: 0.9874 - val_accuracy: 0.8281 - val_loss: 0.7882 - val_recall_mel: 0.5220 - val_macro_f1: 0.7345 - val_bal_acc: 0.7526 - val_mel_recall: 0.5220 - sec_per_epoch: 39.3063 - learning_rate: 1.8326e-05
+Epoch 26/40
+224/224 - 40s - 178ms/step - accuracy: 0.9957 - loss: 0.0114 - recall_mel: 0.9950 - val_accuracy: 0.8148 - val_loss: 0.8374 - val_recall_mel: 0.5975 - val_macro_f1: 0.7236 - val_bal_acc: 0.7358 - val_mel_recall: 0.5975 - sec_per_epoch: 39.9637 - learning_rate: 1.6365e-05
+Epoch 27/40
+224/224 - 40s - 177ms/step - accuracy: 0.9955 - loss: 0.0120 - recall_mel: 0.9899 - val_accuracy: 0.8155 - val_loss: 0.8926 - val_recall_mel: 0.4843 - val_macro_f1: 0.7212 - val_bal_acc: 0.7504 - val_mel_recall: 0.4843 - sec_per_epoch: 39.6563 - learning_rate: 1.4470e-05
+Epoch 28/40
+224/224 - 40s - 179ms/step - accuracy: 0.9959 - loss: 0.0112 - recall_mel: 0.9925 - val_accuracy: 0.8211 - val_loss: 0.8819 - val_recall_mel: 0.5031 - val_macro_f1: 0.7116 - val_bal_acc: 0.7237 - val_mel_recall: 0.5031 - sec_per_epoch: 40.0406 - learning_rate: 1.2654e-05
+Epoch 29/40
+224/224 - 39s - 175ms/step - accuracy: 0.9962 - loss: 0.0088 - recall_mel: 0.9950 - val_accuracy: 0.8323 - val_loss: 0.8396 - val_recall_mel: 0.5220 - val_macro_f1: 0.7082 - val_bal_acc: 0.7160 - val_mel_recall: 0.5220 - sec_per_epoch: 39.2058 - learning_rate: 1.0931e-05
+Epoch 30/40
+224/224 - 39s - 175ms/step - accuracy: 0.9973 - loss: 0.0080 - recall_mel: 0.9925 - val_accuracy: 0.8232 - val_loss: 0.8338 - val_recall_mel: 0.5283 - val_macro_f1: 0.7247 - val_bal_acc: 0.7345 - val_mel_recall: 0.5283 - sec_per_epoch: 39.2949 - learning_rate: 9.3135e-06
+Epoch 31/40
+224/224 - 39s - 175ms/step - accuracy: 0.9986 - loss: 0.0047 - recall_mel: 0.9975 - val_accuracy: 0.8253 - val_loss: 0.8626 - val_recall_mel: 0.4906 - val_macro_f1: 0.7141 - val_bal_acc: 0.7276 - val_mel_recall: 0.4906 - sec_per_epoch: 39.2217 - learning_rate: 7.8121e-06
+Epoch 32/40
+224/224 - 39s - 175ms/step - accuracy: 0.9985 - loss: 0.0050 - recall_mel: 0.9962 - val_accuracy: 0.8204 - val_loss: 0.8969 - val_recall_mel: 0.5031 - val_macro_f1: 0.7284 - val_bal_acc: 0.7363 - val_mel_recall: 0.5031 - sec_per_epoch: 39.3085 - learning_rate: 6.4381e-06
+Epoch 33/40
+224/224 - 39s - 176ms/step - accuracy: 0.9986 - loss: 0.0042 - recall_mel: 0.9987 - val_accuracy: 0.8309 - val_loss: 0.8855 - val_recall_mel: 0.4780 - val_macro_f1: 0.7344 - val_bal_acc: 0.7391 - val_mel_recall: 0.4780 - sec_per_epoch: 39.3377 - learning_rate: 5.2015e-06
+Epoch 34/40
+224/224 - 39s - 175ms/step - accuracy: 0.9980 - loss: 0.0054 - recall_mel: 0.9975 - val_accuracy: 0.8134 - val_loss: 0.9219 - val_recall_mel: 0.5283 - val_macro_f1: 0.7161 - val_bal_acc: 0.7318 - val_mel_recall: 0.5283 - sec_per_epoch: 39.1781 - learning_rate: 4.1112e-06
+Epoch 35/40
+224/224 - 40s - 180ms/step - accuracy: 0.9986 - loss: 0.0034 - recall_mel: 0.9987 - val_accuracy: 0.8232 - val_loss: 0.9019 - val_recall_mel: 0.4969 - val_macro_f1: 0.7313 - val_bal_acc: 0.7382 - val_mel_recall: 0.4969 - sec_per_epoch: 40.2536 - learning_rate: 3.1749e-06
+Epoch 36/40
+224/224 - 40s - 178ms/step - accuracy: 0.9985 - loss: 0.0038 - recall_mel: 0.9987 - val_accuracy: 0.8225 - val_loss: 0.9068 - val_recall_mel: 0.5031 - val_macro_f1: 0.7187 - val_bal_acc: 0.7281 - val_mel_recall: 0.5031 - sec_per_epoch: 39.9202 - learning_rate: 2.3995e-06
+Epoch 37/40
+224/224 - 40s - 177ms/step - accuracy: 0.9985 - loss: 0.0041 - recall_mel: 0.9987 - val_accuracy: 0.8253 - val_loss: 0.8962 - val_recall_mel: 0.4906 - val_macro_f1: 0.7220 - val_bal_acc: 0.7325 - val_mel_recall: 0.4906 - sec_per_epoch: 39.7248 - learning_rate: 1.7905e-06
+Epoch 38/40
+224/224 - 40s - 177ms/step - accuracy: 0.9994 - loss: 0.0030 - recall_mel: 1.0000 - val_accuracy: 0.8260 - val_loss: 0.9068 - val_recall_mel: 0.5031 - val_macro_f1: 0.7270 - val_bal_acc: 0.7356 - val_mel_recall: 0.5031 - sec_per_epoch: 39.7027 - learning_rate: 1.3524e-06
+Epoch 39/40
+224/224 - 40s - 177ms/step - accuracy: 0.9992 - loss: 0.0035 - recall_mel: 0.9987 - val_accuracy: 0.8239 - val_loss: 0.9070 - val_recall_mel: 0.4843 - val_macro_f1: 0.7289 - val_bal_acc: 0.7436 - val_mel_recall: 0.4843 - sec_per_epoch: 39.6782 - learning_rate: 1.0883e-06
+[DONE] convnext_tiny seed42 (2010.2s, 36.97s/ep) | val_last: acc=0.8239, bal=0.7436, f1=0.7289, mel=0.4843 | val_best: acc=0.8344, f1=0.7558
+# Resultados de la Suite `main_v2_screen` — Resumen de Validación (Fase D)
+
+- **Fecha de generación:** 2026-11-03 20:38:52
+- **Commit Git:** `7c663138b042c144574382f1a0e3085fa67dbf9b`
+- **Protocolo:** `grouped` (`ham10000_grouped_seed42.csv`)
+- **Corridas completadas:** `4 / 4`
+- **Estado del conjunto de test:** **INTACTO (no evaluado en Fase D)**.
+
+## 1. Métricas en Validación — Última Época (`argmax` puro, media ± std entre semillas)
+
+| Arquitectura | Receta | Parámetros | s/época | Accuracy | Balanced Acc | Macro-F1 | Sens. MEL (`argmax`) | AUC MEL | AUC Macro OvR |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| `densenet121` | `pretrained_v2` | 7,301,703 | 35.3 ± 0.0 | 0.8344 ± 0.0000 | 0.7261 ± 0.0000 | 0.7333 ± 0.0000 | 0.5535 ± 0.0000 | 0.9050 ± 0.0000 | 0.9653 ± 0.0000 |
+| `mobilenetv3` | `pretrained_v2` | 3,244,167 | 28.3 ± 0.0 | 0.8484 ± 0.0000 | 0.7537 ± 0.0000 | 0.7565 ± 0.0000 | 0.4780 ± 0.0000 | 0.9008 ± 0.0000 | 0.9661 ± 0.0000 |
+| `efficientnetv2s` | `pretrained_v2` | 20,661,095 | 34.7 ± 0.0 | 0.8463 ± 0.0000 | 0.7491 ± 0.0000 | 0.7485 ± 0.0000 | 0.4906 ± 0.0000 | 0.8804 ± 0.0000 | 0.9615 ± 0.0000 |
+| `convnext_tiny` | `pretrained_v2` | 28,018,791 | 37.0 ± 0.0 | 0.8239 ± 0.0000 | 0.7436 ± 0.0000 | 0.7289 ± 0.0000 | 0.4843 ± 0.0000 | 0.8985 ± 0.0000 | 0.9664 ± 0.0000 |
+
+## 2. Métricas en Validación — Mejor Checkpoint (`argmax` puro + Gate, media ± std)
+
+| Arquitectura | Accuracy | Balanced Acc | Macro-F1 | Sens. MEL (`argmax`) | Sens. MEL (Pto. Op.) | AUC MEL | AUC Macro OvR | Gate (val) |
+|---|---:|---:|---:|---:|---:|---:|---:|:---:|
+| `densenet121` | 0.8302 ± 0.0000 | 0.7446 ± 0.0000 | 0.7397 ± 0.0000 | 0.6101 ± 0.0000 | 0.6541 ± 0.0000 | 0.8972 ± 0.0000 | 0.9643 ± 0.0000 | **PASS (1/1)** |
+| `mobilenetv3` | 0.8519 ± 0.0000 | 0.7507 ± 0.0000 | 0.7701 ± 0.0000 | 0.5786 ± 0.0000 | 0.6541 ± 0.0000 | 0.9061 ± 0.0000 | 0.9687 ± 0.0000 | **PASS (1/1)** |
+| `efficientnetv2s` | 0.8421 ± 0.0000 | 0.7532 ± 0.0000 | 0.7583 ± 0.0000 | 0.6226 ± 0.0000 | 0.6667 ± 0.0000 | 0.8984 ± 0.0000 | 0.9677 ± 0.0000 | **PASS (1/1)** |
+| `convnext_tiny` | 0.8344 ± 0.0000 | 0.7616 ± 0.0000 | 0.7558 ± 0.0000 | 0.5346 ± 0.0000 | 0.6541 ± 0.0000 | 0.8971 ± 0.0000 | 0.9658 ± 0.0000 | **PASS (1/1)** |
+
+## 3. Detalle por Semilla (`seed42`, `seed43`, `seed44`)
+
+| Arquitectura | Seed | Últ. Acc | Últ. Bal Acc | Últ. Macro-F1 | Últ. MEL | Mejor Acc | Mejor Bal Acc | Mejor Macro-F1 | Mejor MEL | s/época | Gate |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|:---:|
+| `densenet121` | 42 | 0.8344 | 0.7261 | 0.7333 | 0.5535 | 0.8302 | 0.7446 | 0.7397 | 0.6101 | 35.3 | PASS |
+| `mobilenetv3` | 42 | 0.8484 | 0.7537 | 0.7565 | 0.4780 | 0.8519 | 0.7507 | 0.7701 | 0.5786 | 28.3 | PASS |
+| `efficientnetv2s` | 42 | 0.8463 | 0.7491 | 0.7485 | 0.4906 | 0.8421 | 0.7532 | 0.7583 | 0.6226 | 34.7 | PASS |
+| `convnext_tiny` | 42 | 0.8239 | 0.7436 | 0.7289 | 0.4843 | 0.8344 | 0.7616 | 0.7558 | 0.5346 | 37.0 | PASS |
+
+## Historial de cambios
+- **2026-11-03:** Generado reporte de validación de la suite `main_v2_screen` (Fase D).
+
+Suite finalizada exitosamente (4/4 corridas completadas).

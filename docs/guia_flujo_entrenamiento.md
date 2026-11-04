@@ -1,4 +1,4 @@
-# Guía del Flujo de Entrenamiento y Evaluación (Fases C, D y E)
+# Guía del Flujo de Entrenamiento y Evaluación (Fases C, D, E y E2)
 
 Esta guía describe el flujo operativo vigente para el entrenamiento, selección en validación y evaluación final única sobre el conjunto de test en HAM10000.
 
@@ -108,7 +108,37 @@ El comando `--phase-e`:
 
 ---
 
+## 6. Fase E2 — Selección del Mejor Modelo Individual a 384 px (Adenda v7.0)
+
+> **Estado: CERRADA.** Segundo y último uso del test B, ejecutado el 2026-11-04 sobre el tag `suite-main-v2-frozen` (`28aec4d`). Resultado en [`resultados/fase_e2_test.md`](resultados/fase_e2_test.md). `--force-retest` exige `--retest-reason` y no debe usarse.
+
+Candidatos: `mobilenetv3`, `efficientnetv2s` y `densenet121` con la receta `pretrained_v2` (384 px), semilla 42 de `suite_main_v2_screen/` y semillas 43/44 de `suite_main_v2/`. `convnext_tiny` quedó descartado en el cribado. No se combinan modelos.
+
+```bash
+cd training
+# 1. Estado de guardas y candidatos (no escribe nada ni abre test)
+python scripts/phase_e2.py --dry-run
+# 2. Preregistro solo en val: re-predicción de val (9/9), selección, semilla desplegable, T y puntos de operación
+python scripts/phase_e2.py --preregister      # -> suite_main_v2/phase_e2/preregistro.json (+ copia en docs/resultados/fase_e2/)
+# 3. Commit del preregistro y tag
+git tag suite-main-v2-frozen
+# 4. Evaluación única en test (tag = HEAD, preregistro idéntico al del tag, sin TEST_DONE.json)
+python scripts/phase_e2.py --test
+# 5. Informe y figura a partir de los archivos guardados
+python scripts/report_phase_e2.py
+```
+
+Regla de selección (val): Macro-F1 medio de 3 semillas; margen δ = √(media de las varianzas entre semillas); filtro de brecha accuracy − Macro-F1 > 0.15; desempate por AUC MEL (y por parámetros si la diferencia es < 0.005). Desplegable: semilla de Macro-F1 mediano. Temperatura ajustada en val; puntos de operación (equilibrado, alta sensibilidad ≥ 0.80, Youden) sobre val calibrado.
+
+**Resultado:** gana MobileNetV3 (empate con EfficientNetV2-S dentro de δ = 0.0112, desempate por AUC MEL). Desplegable `mobilenetv3/seed44`, T = 3.2933. Test `argmax`: Macro-F1 `0.6473`, balanced accuracy `0.6172`, accuracy `0.8176`, AUC MEL `0.9027`. **Gate en test no alcanzado (1/4).**
+
+> **Nota:** la temperatura no cambia el `argmax`, pero con 7 clases sí cambia ligeramente la AUC MEL (Δ entre −0.002 y −0.005 en val); se registra por corrida en el preregistro.
+
+---
+
 ## Historial de cambios
+
+- **2026-11-04:** Añadida la sección 6 (Fase E2, Adenda v7.0): flujo de `phase_e2.py` (dry-run, preregistro en val, tag `suite-main-v2-frozen`, test único) y `report_phase_e2.py`, y su resultado: MobileNetV3, desplegable `seed44`, gate en test no alcanzado (1/4).
 
 - **2026-10-27:** Sección 5 reescrita para reflejar la Fase E tal como se ejecutó (val re-predicho, ENS-9, regla del punto medio, sin TTA, dry-run, `verify_val_predictions.py`, `report_phase_e.py`) y su estado final: cerrada, `t = 0.20`, gate en test no alcanzado (2/4). Retirada la descripción anterior (TTA, maximización de Macro-F1, actualización de `suite_main_v1.md`), que no correspondía al código.
 - **2026-10-26:** Reescrita y movida desde `training/GUIA_FLUJO_ENTRENAMIENTO.md` a `docs/guia_flujo_entrenamiento.md` para reflejar las Fases B–E, las recetas `pretrained_v1` (r3) y `scratch_v1`, la suite `main_v1` (5 arquitecturas × 3 semillas) y el protocolo de evaluación única de test en Fase E. Documentado el hallazgo sobre `mel_threshold=0.17` en E1_B y el descarte de `r6`.

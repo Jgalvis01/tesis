@@ -1,0 +1,8 @@
+{
+  "n_loader": 1431,
+  "n_csv": 1431,
+  "same_set": true,
+  "same_order_as_csv": false,
+  "all_paths_processed_384": true,
+  "data_dir": "/home/invitado/Escritorio/tesisGalvis/tesis/preprocessing/data/processed_384/ham10000"
+}

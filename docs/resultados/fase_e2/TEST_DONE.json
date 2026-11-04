@@ -1,0 +1,12 @@
+{
+  "completed_at": "2026-11-04T13:12:28",
+  "commit": "28aec4dd96c5528eb47a74406e62fa0047668761",
+  "tag": "suite-main-v2-frozen",
+  "tag_commit": "28aec4dd96c5528eb47a74406e62fa0047668761",
+  "force_retest": false,
+  "retest_reason": null,
+  "test_use_number": 2,
+  "n_test": 1431,
+  "deployable": "mobilenetv3/seed44",
+  "selected_arch": "mobilenetv3"
+}

@@ -64,6 +64,8 @@ def _eval_with_weighted_f1(y_true: np.ndarray, probs: np.ndarray) -> dict:
     res = evaluate_predictions_full(y_true, probs, mel_idx=MEL_IDX, n_boot=0, seed=42)
     preds = np.argmax(probs, axis=1)
     res["weighted_f1"] = float(f1_score(y_true, preds, average="weighted", zero_division=0))
+    f1s = f1_score(y_true, preds, average=None, labels=list(range(len(CLASS_ORDER))), zero_division=0)
+    res["per_class"] = {cls: {"f1": float(f1s[i])} for i, cls in enumerate(CLASS_ORDER)}
     return res
 
 

@@ -1,7 +1,7 @@
 # Cribado `main_v2_screen` (384×384, Validación) — Adenda v6.0
 
-- **Fecha de generación:** 2026-11-03 20:41:54
-- **Commit Git:** `7c66313`
+- **Fecha de generación:** 2026-11-03 21:02:35
+- **Commit Git:** `a98d439`
 - **Receta:** `pretrained_v2` (`input_size: 384`, `batch_size: 32`, dos fases, `cosine_warmup` 1e-5 → 5e-5 → 1e-6 en 40 épocas, `sqrt_balanced`, BN congeladas en Fase 2, `LayerNorm` entrenables en `convnext_tiny`).
 - **Protocolo y semilla:** `grouped` (`ham10000_grouped_seed42.csv`, `seed=42`, `N_val = 1,419`).
 - **Estado del conjunto de test:** **INTACTO (0 lecturas de test)**.
@@ -89,7 +89,69 @@
 
 ---
 
-## 5. Ranking y Selección de los 2 Modelos con Mayor Macro-F1 de Última Época
+## 5. Curva de Melanoma (`mel`): AUC MEL, Fila `mel` de la Matriz de Confusión y Umbrales de Sensibilidad (`seed42`, 384×384)
+
+### 5.1 AUC MEL y Fila `mel` de la Matriz de Confusión (`n_mel = 159` casos reales en Validación, `argmax`)
+
+#### Última Época (`last_model.keras`)
+
+| Modelo | AUC MEL | Sens. MEL | Espec. MEL | Prec. MEL | Pred → `akiec` | Pred → `bcc` | Pred → `bkl` | Pred → `df` | **Pred → `mel` (TP)** | Pred → `nv` (FN→nv) | Pred → `vasc` | Total `mel` |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `densenet121` | **0.9050** | 0.5535 | 0.9505 | 0.5828 | 2 | 11 | 19 | 0 | **88** | 39 | 0 | 159 |
+| `mobilenetv3` | **0.9008** | 0.4780 | 0.9741 | 0.6972 | 1 | 4 | 29 | 0 | **76** | 49 | 0 | 159 |
+| `efficientnetv2s` | **0.8804** | 0.4906 | 0.9607 | 0.6094 | 3 | 4 | 20 | 1 | **78** | 52 | 1 | 159 |
+| `convnext_tiny` | **0.8985** | 0.4843 | 0.9513 | 0.5540 | 4 | 4 | 30 | 0 | **77** | 42 | 2 | 159 |
+
+#### Mejor Checkpoint (`best_model.keras`)
+
+| Modelo | AUC MEL | Sens. MEL | Espec. MEL | Prec. MEL | Pred → `akiec` | Pred → `bcc` | Pred → `bkl` | Pred → `df` | **Pred → `mel` (TP)** | Pred → `nv` (FN→nv) | Pred → `vasc` | Total `mel` |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `densenet121` | **0.8972** | 0.6101 | 0.9379 | 0.5511 | 3 | 11 | 17 | 0 | **97** | 31 | 0 | 159 |
+| `mobilenetv3` | **0.9061** | 0.5786 | 0.9575 | 0.6301 | 0 | 8 | 12 | 1 | **92** | 46 | 0 | 159 |
+| `efficientnetv2s` | **0.8984** | 0.6226 | 0.9355 | 0.5470 | 4 | 3 | 9 | 1 | **99** | 43 | 0 | 159 |
+| `convnext_tiny` | **0.8971** | 0.5346 | 0.9513 | 0.5782 | 4 | 2 | 25 | 0 | **85** | 41 | 2 | 159 |
+
+### 5.2 Umbrales en la Curva de Operación de Melanoma (`Sens. MEL ≥ 0.65 / ≥ 0.80 / ≥ 0.90`)
+
+Regla de decisión por umbral: predecir `mel` si $P(\text{mel}) \ge t$; en caso contrario, asignar $\arg\max_c P(c)$.
+
+#### Última Época (`last_model.keras`)
+
+| Modelo | Objetivo Sens. MEL | Umbral `t` | Sens. MEL | Espec. MEL | Prec. MEL | Macro-F1 | Balanced Acc | Accuracy | Gate (val) |
+|---|:---:|---:|---:|---:|---:|---:|---:|---:|:---:|
+| `densenet121` | `≥ 0.65` | `0.2400` | **0.6541** | 0.9308 | 0.5417 | **0.7401** | 0.7350 | 0.8316 | `PASS` |
+| `densenet121` | `≥ 0.80` | `0.0100` | **0.8239** | 0.7995 | 0.3394 | **0.7029** | 0.7021 | 0.7505 | `FAIL` |
+| `densenet121` | `≥ 0.90` | `0.000872` | **0.9057** | 0.6895 | 0.2672 | **0.6631** | 0.6522 | 0.6799 | `FAIL` |
+| `mobilenetv3` | `≥ 0.65` | `0.0200` | **0.6541** | 0.9190 | 0.5024 | **0.7472** | 0.7469 | 0.8288 | `PASS` |
+| `mobilenetv3` | `≥ 0.80` | `0.0013` | **0.8050** | 0.8451 | 0.3938 | **0.7217** | 0.7274 | 0.7890 | `FAIL` |
+| `mobilenetv3` | `≥ 0.90` | `0.000020` | **0.9057** | 0.6958 | 0.2712 | **0.6717** | 0.6624 | 0.6897 | `FAIL` |
+| `efficientnetv2s` | `≥ 0.65` | `0.0050` | **0.6667** | 0.8962 | 0.4454 | **0.7404** | 0.7383 | 0.8190 | `PASS` |
+| `efficientnetv2s` | `≥ 0.80` | `0.000030` | **0.8050** | 0.7728 | 0.3070 | **0.6918** | 0.6907 | 0.7365 | `FAIL` |
+| `efficientnetv2s` | `≥ 0.90` | `0.000001` | **0.9057** | 0.6399 | 0.2392 | **0.6372** | 0.6250 | 0.6464 | `FAIL` |
+| `convnext_tiny` | `≥ 0.65` | `0.0250` | **0.6541** | 0.8939 | 0.4351 | **0.7246** | 0.7322 | 0.8029 | `PASS` |
+| `convnext_tiny` | `≥ 0.80` | `0.000814` | **0.8050** | 0.8011 | 0.3360 | **0.7065** | 0.6950 | 0.7554 | `FAIL` |
+| `convnext_tiny` | `≥ 0.90` | `0.000071` | **0.9057** | 0.6997 | 0.2738 | **0.6435** | 0.6300 | 0.6911 | `FAIL` |
+
+#### Mejor Checkpoint (`best_model.keras`)
+
+| Modelo | Objetivo Sens. MEL | Umbral `t` | Sens. MEL | Espec. MEL | Prec. MEL | Macro-F1 | Balanced Acc | Accuracy | Gate (val) |
+|---|:---:|---:|---:|---:|---:|---:|---:|---:|:---:|
+| `densenet121` | `≥ 0.65` | `0.3800` | **0.6541** | 0.9285 | 0.5333 | **0.7404** | 0.7479 | 0.8281 | `PASS` |
+| `densenet121` | `≥ 0.80` | `0.0150` | **0.8239** | 0.7838 | 0.3227 | **0.7006** | 0.7122 | 0.7358 | `FAIL` |
+| `densenet121` | `≥ 0.90` | `0.0017` | **0.9057** | 0.6824 | 0.2628 | **0.6832** | 0.6821 | 0.6723 | `FAIL` |
+| `mobilenetv3` | `≥ 0.65` | `0.3500` | **0.6541** | 0.9418 | 0.5843 | **0.7716** | 0.7550 | 0.8477 | `PASS` |
+| `mobilenetv3` | `≥ 0.80` | `0.0300` | **0.8113** | 0.8097 | 0.3477 | **0.7131** | 0.7090 | 0.7673 | `FAIL` |
+| `mobilenetv3` | `≥ 0.90` | `0.0043` | **0.9057** | 0.6863 | 0.2652 | **0.6609** | 0.6537 | 0.6834 | `FAIL` |
+| `efficientnetv2s` | `≥ 0.65` | `0.3600` | **0.6667** | 0.9151 | 0.4953 | **0.7508** | 0.7481 | 0.8302 | `PASS` |
+| `efficientnetv2s` | `≥ 0.80` | `0.0900` | **0.8050** | 0.7995 | 0.3342 | **0.7298** | 0.7271 | 0.7589 | `FAIL` |
+| `efficientnetv2s` | `≥ 0.90` | `0.0100` | **0.9182** | 0.6675 | 0.2566 | **0.6677** | 0.6594 | 0.6688 | `FAIL` |
+| `convnext_tiny` | `≥ 0.65` | `0.0600` | **0.6541** | 0.8962 | 0.4407 | **0.7378** | 0.7388 | 0.8043 | `PASS` |
+| `convnext_tiny` | `≥ 0.80` | `0.0044` | **0.8050** | 0.7987 | 0.3333 | **0.7107** | 0.6982 | 0.7526 | `FAIL` |
+| `convnext_tiny` | `≥ 0.90` | `0.000217` | **0.9057** | 0.6737 | 0.2576 | **0.6491** | 0.6317 | 0.6716 | `FAIL` |
+
+---
+
+## 6. Ranking y Selección de los Modelos por Macro-F1 de Última Época
 
 | Posición | Modelo | Macro-F1 (Últ. Época) | Balanced Acc (Últ. Época) | Weighted-F1 (Últ. Época) | Accuracy (Últ. Época) | Macro-F1 (Mejor Ckpt) |
 |:---:|---|---:|---:|---:|---:|---:|
@@ -99,4 +161,5 @@
 | **4** | `convnext_tiny` | **0.7289** | 0.7436 | 0.8236 | 0.8239 | 0.7558 |
 
 - **Los dos modelos con mayor Macro-F1 de última época en `main_v2_screen` (384×384) son:** **`mobilenetv3`** (`Macro-F1 = 0.7565`) y **`efficientnetv2s`** (`Macro-F1 = 0.7485`).
+- **Los tres modelos seleccionados para `suite_main_v2` (semillas 43 y 44) son:** `mobilenetv3`, `efficientnetv2s` y `densenet121` (`convnext_tiny` queda fuera al ser último en Macro-F1 de última época).
 

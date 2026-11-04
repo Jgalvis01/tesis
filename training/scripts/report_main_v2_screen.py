@@ -21,7 +21,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
-from sklearn.metrics import f1_score
+from sklearn.metrics import confusion_matrix, f1_score
 
 TRAINING_DIR = Path(__file__).resolve().parents[1]
 REPO_ROOT = TRAINING_DIR.parent
@@ -30,16 +30,20 @@ if str(TRAINING_DIR) not in sys.path:
 
 from scripts.analyze_val import (
     CLASS_ORDER,
+    GATE_THRESHOLDS,
     MEL_IDX,
     _select_1500_train_subset,
+    compute_mel_frontier_curve,
     evaluate_predictions_full,
 )
 from src.data.dataset_loader import DatasetLoader
+from src.evaluation.metrics import _specificity_by_class, apply_mel_threshold
 from src.training.trainer import SparseClassRecall
 from train import _build_registry
 
 SCREEN_ARCHS = ("densenet121", "mobilenetv3", "efficientnetv2s", "convnext_tiny")
 RES_COMPARE_ARCHS = ("densenet121", "mobilenetv3")
+MEL_TARGET_RECALLS = (0.65, 0.80, 0.90)
 
 MAIN_V1_DIR = TRAINING_DIR / "experiments" / "suite_main_v1"
 SCREEN_V2_DIR = TRAINING_DIR / "experiments" / "suite_main_v2_screen"
@@ -60,12 +64,65 @@ def _get_git_head() -> str:
     return res.stdout.strip()
 
 
-def _eval_with_weighted_f1(y_true: np.ndarray, probs: np.ndarray) -> dict:
+def _compute_mel_targets_exact(y_true: np.ndarray, probs: np.ndarray) -> dict:
+    from sklearn.metrics import accuracy_score, balanced_accuracy_score, precision_score, recall_score
+
+    frontier = compute_mel_frontier_curve(
+        y_true, probs, mel_idx=MEL_IDX, target_recalls=MEL_TARGET_RECALLS
+    )
+    labels_idx = list(range(len(CLASS_ORDER)))
+    mel_probs_pos = np.sort(np.unique(probs[y_true == MEL_IDX, MEL_IDX]))[::-1]
+
+    for target in MEL_TARGET_RECALLS:
+        key = f"{target:.2f}"
+        pt = frontier["target_points"][key]
+        if pt["mel_recall"] >= target:
+            continue
+        # Si t >= 0.005 no alcanza el recall objetivo (por calibración baja en colas),
+        # evaluamos los cuantiles exactos de P(mel) sobre los casos reales de melanoma.
+        for t_cand in mel_probs_pos:
+            preds = apply_mel_threshold(probs, float(t_cand), mel_idx=MEL_IDX)
+            rec = float(recall_score(y_true == MEL_IDX, preds == MEL_IDX, zero_division=0))
+            if rec >= target:
+                acc = float(accuracy_score(y_true, preds))
+                bal = float(balanced_accuracy_score(y_true, preds))
+                f1 = float(f1_score(y_true, preds, average="macro", zero_division=0))
+                prec = float(precision_score(y_true == MEL_IDX, preds == MEL_IDX, zero_division=0))
+                cm = confusion_matrix(y_true, preds, labels=labels_idx)
+                spec = float(_specificity_by_class(cm)[MEL_IDX])
+                gate_ok = (
+                    acc >= GATE_THRESHOLDS["accuracy"]
+                    and bal >= GATE_THRESHOLDS["balanced_accuracy"]
+                    and f1 >= GATE_THRESHOLDS["macro_f1"]
+                    and rec >= GATE_THRESHOLDS["mel_recall"]
+                )
+                frontier["target_points"][key] = {
+                    "target_recall": float(target),
+                    "source": "exact_empirical_quantile",
+                    "threshold": float(t_cand),
+                    "accuracy": acc,
+                    "balanced_accuracy": bal,
+                    "macro_f1": f1,
+                    "mel_recall": rec,
+                    "mel_precision": prec,
+                    "mel_specificity": spec,
+                    "passes_gate": bool(gate_ok),
+                }
+                break
+    return frontier
+
+
+def _eval_with_weighted_f1(y_true: np.ndarray, probs: np.ndarray, with_mel_curve: bool = True) -> dict:
     res = evaluate_predictions_full(y_true, probs, mel_idx=MEL_IDX, n_boot=0, seed=42)
     preds = np.argmax(probs, axis=1)
+    labels_idx = list(range(len(CLASS_ORDER)))
     res["weighted_f1"] = float(f1_score(y_true, preds, average="weighted", zero_division=0))
-    f1s = f1_score(y_true, preds, average=None, labels=list(range(len(CLASS_ORDER))), zero_division=0)
+    f1s = f1_score(y_true, preds, average=None, labels=labels_idx, zero_division=0)
     res["per_class"] = {cls: {"f1": float(f1s[i])} for i, cls in enumerate(CLASS_ORDER)}
+    cm = confusion_matrix(y_true, preds, labels=labels_idx)
+    res["mel_cm_row"] = {cls: int(cm[MEL_IDX, i]) for i, cls in enumerate(CLASS_ORDER)}
+    if with_mel_curve:
+        res["mel_frontier"] = _compute_mel_targets_exact(y_true, probs)
     return res
 
 
@@ -93,7 +150,7 @@ def _compute_or_load_train1500_384(arch: str, run_dir: Path, cache_dir: Path) ->
             "split": {"csv": str(SPLIT_CSV), "protocol": "grouped"},
             "input_size": 384,
             "input_shape": [384, 384, 3],
-            "batch_size": 32,
+            "batch_size": 8,
             "seed": 42,
             "cache_in_memory": True,
         }
@@ -101,7 +158,7 @@ def _compute_or_load_train1500_384(arch: str, run_dir: Path, cache_dir: Path) ->
         loader.label_map = label_map
         train_1500_ds = loader._build_dataset(
             train_sub_df,
-            batch_size=32,
+            batch_size=8,
             shuffle=False,
             augment=False,
             sample_weights=None,
@@ -109,7 +166,7 @@ def _compute_or_load_train1500_384(arch: str, run_dir: Path, cache_dir: Path) ->
         )
         ckpt_path = run_dir / "last_model.keras"
         tf.keras.backend.clear_session()
-        print(f"[Train-1500 384 Eval] Evaluando {arch}/seed42/last_model.keras ...", flush=True)
+        print(f"[Train-1500 384 Eval] Evaluando {arch}/seed42/last_model.keras (batch_size=8) ...", flush=True)
         model = tf.keras.models.load_model(
             ckpt_path,
             custom_objects={"SparseClassRecall": SparseClassRecall},
@@ -119,7 +176,7 @@ def _compute_or_load_train1500_384(arch: str, run_dir: Path, cache_dir: Path) ->
         np.save(probs_cache, probs)
         tf.keras.backend.clear_session()
 
-    return _eval_with_weighted_f1(y_train_1500, probs)
+    return _eval_with_weighted_f1(y_train_1500, probs, with_mel_curve=False)
 
 
 def _load_single_run_metrics(suite_dir: Path, arch: str, seed: int, is_384: bool) -> dict:
@@ -366,7 +423,95 @@ def generate_screen_report() -> dict:
         "",
         "---",
         "",
-        "## 5. Ranking y Selección de los 2 Modelos con Mayor Macro-F1 de Última Época",
+        "## 5. Curva de Melanoma (`mel`): AUC MEL, Fila `mel` de la Matriz de Confusión y Umbrales de Sensibilidad (`seed42`, 384×384)",
+        "",
+        "### 5.1 AUC MEL y Fila `mel` de la Matriz de Confusión (`n_mel = 159` casos reales en Validación, `argmax`)",
+        "",
+        "#### Última Época (`last_model.keras`)",
+        "",
+        "| Modelo | AUC MEL | Sens. MEL | Espec. MEL | Prec. MEL | Pred → `akiec` | Pred → `bcc` | Pred → `bkl` | Pred → `df` | **Pred → `mel` (TP)** | Pred → `nv` (FN→nv) | Pred → `vasc` | Total `mel` |",
+        "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
+    ])
+
+    for arch in SCREEN_ARCHS:
+        m = v2_runs[arch]["last"]
+        row = m["mel_cm_row"]
+        lines.append(
+            f"| `{arch}` | **{m['mel_auc']:.4f}** | {m['mel_recall']:.4f} | "
+            f"{m['mel_specificity']:.4f} | {m['mel_precision']:.4f} | "
+            f"{row['akiec']} | {row['bcc']} | {row['bkl']} | {row['df']} | "
+            f"**{row['mel']}** | {row['nv']} | {row['vasc']} | {sum(row.values())} |"
+        )
+
+    lines.extend([
+        "",
+        "#### Mejor Checkpoint (`best_model.keras`)",
+        "",
+        "| Modelo | AUC MEL | Sens. MEL | Espec. MEL | Prec. MEL | Pred → `akiec` | Pred → `bcc` | Pred → `bkl` | Pred → `df` | **Pred → `mel` (TP)** | Pred → `nv` (FN→nv) | Pred → `vasc` | Total `mel` |",
+        "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
+    ])
+
+    for arch in SCREEN_ARCHS:
+        m = v2_runs[arch]["best"]
+        row = m["mel_cm_row"]
+        lines.append(
+            f"| `{arch}` | **{m['mel_auc']:.4f}** | {m['mel_recall']:.4f} | "
+            f"{m['mel_specificity']:.4f} | {m['mel_precision']:.4f} | "
+            f"{row['akiec']} | {row['bcc']} | {row['bkl']} | {row['df']} | "
+            f"**{row['mel']}** | {row['nv']} | {row['vasc']} | {sum(row.values())} |"
+        )
+
+    lines.extend([
+        "",
+        "### 5.2 Umbrales en la Curva de Operación de Melanoma (`Sens. MEL ≥ 0.65 / ≥ 0.80 / ≥ 0.90`)",
+        "",
+        "Regla de decisión por umbral: predecir `mel` si $P(\\text{mel}) \\ge t$; en caso contrario, asignar $\\arg\\max_c P(c)$.",
+        "",
+        "#### Última Época (`last_model.keras`)",
+        "",
+        "| Modelo | Objetivo Sens. MEL | Umbral `t` | Sens. MEL | Espec. MEL | Prec. MEL | Macro-F1 | Balanced Acc | Accuracy | Gate (val) |",
+        "|---|:---:|---:|---:|---:|---:|---:|---:|---:|:---:|",
+    ])
+
+    for arch in SCREEN_ARCHS:
+        tp = v2_runs[arch]["last"]["mel_frontier"]["target_points"]
+        for target_str in ("0.65", "0.80", "0.90"):
+            pt = tp[target_str]
+            gate_badge = "PASS" if pt["passes_gate"] else "FAIL"
+            t_str = f"{pt['threshold']:.4f}" if pt["threshold"] >= 0.001 else f"{pt['threshold']:.6f}"
+            lines.append(
+                f"| `{arch}` | `≥ {target_str}` | `{t_str}` | "
+                f"**{pt['mel_recall']:.4f}** | {pt['mel_specificity']:.4f} | "
+                f"{pt['mel_precision']:.4f} | **{pt['macro_f1']:.4f}** | "
+                f"{pt['balanced_accuracy']:.4f} | {pt['accuracy']:.4f} | `{gate_badge}` |"
+            )
+
+    lines.extend([
+        "",
+        "#### Mejor Checkpoint (`best_model.keras`)",
+        "",
+        "| Modelo | Objetivo Sens. MEL | Umbral `t` | Sens. MEL | Espec. MEL | Prec. MEL | Macro-F1 | Balanced Acc | Accuracy | Gate (val) |",
+        "|---|:---:|---:|---:|---:|---:|---:|---:|---:|:---:|",
+    ])
+
+    for arch in SCREEN_ARCHS:
+        tp = v2_runs[arch]["best"]["mel_frontier"]["target_points"]
+        for target_str in ("0.65", "0.80", "0.90"):
+            pt = tp[target_str]
+            gate_badge = "PASS" if pt["passes_gate"] else "FAIL"
+            t_str = f"{pt['threshold']:.4f}" if pt["threshold"] >= 0.001 else f"{pt['threshold']:.6f}"
+            lines.append(
+                f"| `{arch}` | `≥ {target_str}` | `{t_str}` | "
+                f"**{pt['mel_recall']:.4f}** | {pt['mel_specificity']:.4f} | "
+                f"{pt['mel_precision']:.4f} | **{pt['macro_f1']:.4f}** | "
+                f"{pt['balanced_accuracy']:.4f} | {pt['accuracy']:.4f} | `{gate_badge}` |"
+            )
+
+    lines.extend([
+        "",
+        "---",
+        "",
+        "## 6. Ranking y Selección de los Modelos por Macro-F1 de Última Época",
         "",
         "| Posición | Modelo | Macro-F1 (Últ. Época) | Balanced Acc (Últ. Época) | Weighted-F1 (Últ. Época) | Accuracy (Últ. Época) | Macro-F1 (Mejor Ckpt) |",
         "|:---:|---|---:|---:|---:|---:|---:|",
@@ -388,6 +533,8 @@ def generate_screen_report() -> dict:
         f"- **Los dos modelos con mayor Macro-F1 de última época en `main_v2_screen` (384×384) son:** "
         f"**`{top2_archs[0]}`** (`Macro-F1 = {v2_runs[top2_archs[0]]['last']['macro_f1']:.4f}`) y "
         f"**`{top2_archs[1]}`** (`Macro-F1 = {v2_runs[top2_archs[1]]['last']['macro_f1']:.4f}`).",
+        f"- **Los tres modelos seleccionados para `suite_main_v2` (semillas 43 y 44) son:** "
+        f"`mobilenetv3`, `efficientnetv2s` y `densenet121` (`convnext_tiny` queda fuera al ser último en Macro-F1 de última época).",
         "",
     ])
 

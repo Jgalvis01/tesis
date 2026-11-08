@@ -196,6 +196,8 @@ Todo en español:
 - Selector de modo (alta sensibilidad por defecto) con las cifras de test del manifiesto.
 - Progreso con tiempo estimado, cancelación y estado de carga del modelo.
 - Resultados: resumen, tabla ordenable y filtrable (50 filas por página; tarjetas en móvil), detalle (original, preprocesada y una barra por clase con el umbral activo), exportación CSV/JSON y versión para imprimir.
+- **Columna «Clasificación»:** muestra la clase que da la regla del modo activo (`mel` si p_cal[mel] ≥ t; si no, `argmax` de las otras 6). Es la clase con la que se calcularon las métricas de la tesis para cada modo, así que la app y la tesis dicen lo mismo. Se recalcula al cambiar de modo. La clase con mayor probabilidad calibrada aparece en el detalle («Clase con mayor probabilidad»). Antes, la tabla mostraba esa clase, y una fila podía decir «Sospecha: Sí» junto a «Nevo melanocítico».
+- Exportación: el CSV y el JSON incluyen `clasificacion_regla` (y su nombre) y `clase_mayor_probabilidad` (y su nombre), además del modo, el umbral, la decisión, las probabilidades calibradas y crudas de cada clase, la baja confianza, la versión del modelo y la fecha.
 - Página «Acerca del modelo» con las métricas de test e IC 95 %, los modos, las limitaciones y la cita de HAM10000.
 
 Diseño: tokens de §5.2 en `web/src/styles/tokens.css` y tipografía del sistema. La sospecha se marca con color, icono y texto. Contraste WCAG AA verificado con axe ([`resultados/app_web_accesibilidad.md`](resultados/app_web_accesibilidad.md)).
@@ -240,4 +242,5 @@ Reportes: [`app_web_export.json`](resultados/app_web_export.json), [`app_web_par
 
 ## Historial de cambios
 
+- **2026-11-08 (cierre):** La columna de resultados pasa a ser «Clasificación» según la regla del modo, coherente con las métricas de la tesis; la clase con mayor probabilidad pasa al detalle. CSV y JSON con `clasificacion_regla` y `clase_mayor_probabilidad`.
 - **2026-11-08:** Creación del documento (Adenda v8.0, Fases 0–6): especificación del preprocesamiento, exportación a ONNX con criterio sustituto del paso 1 (PARADA 1), paridad JS ↔ Python idéntica bit a bit (PARADA 3), CSP del worker (opción A), interfaz, pruebas y despliegue.

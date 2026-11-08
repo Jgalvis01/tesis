@@ -1,6 +1,6 @@
 # Paridad JS ↔ Python de la app web (Adenda v8.0 §4.2)
 
-Generado: 2026-11-08T21:31:43.638Z · Resultado global: **CUMPLE**
+Generado: 2026-11-08T22:12:33.166Z · Resultado global: **CUMPLE**
 
 ## Entorno
 
@@ -63,4 +63,4 @@ Control negativo (la prueba detecta diferencias): CLAHE de JS frente a la salida
 | ISIC_0024367 | mel | 0.7377 | 0.7377 | 2.17e-6 | 0.00 / 0.00 / 0.00 / 0.00 | sí / sí |
 | ISIC_0032922 | mel | 0.8311 | 0.8311 | 1.68e-6 | 0.00 / 0.00 / 0.00 / 0.00 | sí / sí |
 
-Tiempo medio por imagen en esta prueba (decodificación + preprocesamiento con copia de etapas + inferencia): 51 ms. No es la medición de rendimiento de §5.3.
+Tiempo medio por imagen en esta prueba (decodificación + preprocesamiento con copia de etapas + inferencia): 89 ms. No es la medición de rendimiento de §5.3.

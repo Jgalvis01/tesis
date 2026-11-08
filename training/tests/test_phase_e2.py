@@ -295,6 +295,9 @@ def _init_repo(repo: Path):
     _git(repo, "init")
     _git(repo, "config", "user.email", "t@example.com")
     _git(repo, "config", "user.name", "T")
+    # En Windows, core.autocrlf=true (valor habitual) guardaría el preregistro con LF mientras el archivo en disco
+    # tiene CRLF, y la comparación byte a byte de la guarda fallaría solo por los finales de línea.
+    _git(repo, "config", "core.autocrlf", "false")
     (repo / "README.md").write_text("x\n")
     _git(repo, "add", "README.md")
     _git(repo, "commit", "-m", "init")

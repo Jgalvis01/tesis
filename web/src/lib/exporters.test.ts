@@ -19,7 +19,17 @@ describe("toCsv", () => {
     const lines = csv.slice(1).trim().split("\r\n");
     expect(lines).toHaveLength(3);
     const h = lines[0].split(",");
-    expect(h.slice(0, 7)).toEqual(["archivo", "ruta", "modo", "umbral", "sospecha_melanoma", "clase_final", "clase_final_nombre"]);
+    expect(h.slice(0, 9)).toEqual([
+      "archivo",
+      "ruta",
+      "modo",
+      "umbral",
+      "sospecha_melanoma",
+      "clasificacion_regla",
+      "clasificacion_regla_nombre",
+      "clase_mayor_probabilidad",
+      "clase_mayor_probabilidad_nombre",
+    ]);
     expect(h).toContain("p_cal_mel");
     expect(h).toContain("version_modelo");
     const r1 = lines[1].split(",");
@@ -27,6 +37,16 @@ describe("toCsv", () => {
     expect(r1[4]).toBe("si");
     expect(r1[5]).toBe("mel");
     expect(lines[2].split(",")[4]).toBe("no");
+  });
+
+  it("clasificación por la regla frente a clase con mayor probabilidad", () => {
+    // p_mel = 0.15 y nv = 0.6: con t = 0.11 la regla da mel aunque la clase más probable sea nv.
+    const pCal = [0.05, 0.05, 0.1, 0.02, 0.15, 0.6, 0.03];
+    const it: ExportItem = { name: "x.jpg", relativePath: "x.jpg", probsRaw: pCal, pCal, lowConfidence: false };
+    const row = (mode: "alta_sensibilidad" | "equilibrado") =>
+      toCsv([it], { manifest, mode, date }).slice(1).trim().split(/\r\n/)[1].split(",");
+    expect(row("alta_sensibilidad").slice(5, 9)).toEqual(["mel", "Melanoma", "nv", "Nevo melanocítico"]);
+    expect(row("equilibrado").slice(5, 9)).toEqual(["nv", "Nevo melanocítico", "nv", "Nevo melanocítico"]);
   });
 
   it("el mismo resultado cambia con el modo equilibrado (t = 0.20)", () => {
@@ -43,6 +63,8 @@ describe("toJson", () => {
     expect(j.modelo.sha256).toBe(manifest.sha256);
     expect(j.umbral).toBe(0.2);
     expect(j.resultados[0].sospecha_melanoma).toBe(true);
+    expect(j.resultados[0].clasificacion_regla).toBe("mel");
+    expect(j.resultados[0].clase_mayor_probabilidad).toBe("mel");
     expect(Object.keys(j.resultados[0].probabilidades_calibradas)).toEqual(["akiec", "bcc", "bkl", "df", "mel", "nv", "vasc"]);
   });
 });

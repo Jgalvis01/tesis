@@ -1,6 +1,6 @@
 // Exportación de resultados a CSV y JSON. Funciones puras (sin DOM salvo `download`).
 import type { ModelManifest, Mode } from "./manifest";
-import { decisionFor } from "./postprocess";
+import { argmax, decisionFor } from "./postprocess";
 
 export interface ExportItem {
   name: string;
@@ -27,14 +27,18 @@ export function exportRows(items: ExportItem[], ctx: ExportContext) {
   const codes = manifest.classes.map((c) => c.code);
   return items.map((it) => {
     const d = decisionFor(it.pCal, t, manifest.mel_index);
+    const top = argmax(it.pCal);
     return {
       archivo: it.name,
       ruta: it.relativePath,
       modo: mode,
       umbral: t,
       sospecha_melanoma: d.melSuspected,
-      clase_final: codes[d.predIndex],
-      clase_final_nombre: manifest.classes[d.predIndex].name_es,
+      // Clase según la regla del modo (la de las métricas de la tesis para cada modo).
+      clasificacion_regla: codes[d.predIndex],
+      clasificacion_regla_nombre: manifest.classes[d.predIndex].name_es,
+      clase_mayor_probabilidad: codes[top],
+      clase_mayor_probabilidad_nombre: manifest.classes[top].name_es,
       probabilidades_calibradas: Object.fromEntries(codes.map((c, i) => [c, it.pCal[i]])),
       probabilidades_crudas: Object.fromEntries(codes.map((c, i) => [c, it.probsRaw[i]])),
       baja_confianza: it.lowConfidence,
@@ -80,8 +84,10 @@ export function toCsv(items: ExportItem[], ctx: ExportContext): string {
     "modo",
     "umbral",
     "sospecha_melanoma",
-    "clase_final",
-    "clase_final_nombre",
+    "clasificacion_regla",
+    "clasificacion_regla_nombre",
+    "clase_mayor_probabilidad",
+    "clase_mayor_probabilidad_nombre",
     ...codes.map((c) => `p_cal_${c}`),
     ...codes.map((c) => `p_cruda_${c}`),
     "baja_confianza",
@@ -98,8 +104,10 @@ export function toCsv(items: ExportItem[], ctx: ExportContext): string {
         r.modo,
         r.umbral,
         r.sospecha_melanoma ? "si" : "no",
-        r.clase_final,
-        r.clase_final_nombre,
+        r.clasificacion_regla,
+        r.clasificacion_regla_nombre,
+        r.clase_mayor_probabilidad,
+        r.clase_mayor_probabilidad_nombre,
         ...codes.map((c) => r.probabilidades_calibradas[c].toFixed(6)),
         ...codes.map((c) => r.probabilidades_crudas[c].toFixed(6)),
         r.baja_confianza ? "si" : "no",

@@ -2,7 +2,7 @@
 Orquestador de la suite experimental multi-semilla (`main_v1`) — Fases D y E.
 
 Comportamiento (Fase D):
-- Ejecución secuencial con archivo de bloqueo (`fcntl.flock`).
+- Ejecución secuencial con archivo de bloqueo (`fcntl.flock` en POSIX; `msvcrt.locking` en Windows).
 - Se niega a entrenar sin GPU salvo `--allow-cpu`.
 - Escribe en `experiments/suite_<name>/<arch>/seed<N>/`:
   `run_config.json`, logs CSV, `best_model.keras`, `last_model.keras`,
@@ -32,7 +32,6 @@ import sys
 import copy
 import json
 import time
-import fcntl
 import shutil
 import inspect
 import argparse
@@ -40,6 +39,28 @@ import traceback
 import subprocess
 from datetime import datetime
 from pathlib import Path
+
+try:  # POSIX (laboratorio, Linux)
+    import fcntl
+except ImportError:  # Windows: fcntl no existe; se usa msvcrt para el mismo lock exclusivo
+    fcntl = None
+    import msvcrt
+
+
+def _try_lock(lock_file) -> bool:
+    """Lock exclusivo y no bloqueante del archivo de la suite. False si otra instancia ya lo tiene."""
+    if fcntl is not None:
+        try:
+            fcntl.flock(lock_file.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return True
+        except BlockingIOError:
+            return False
+    try:
+        msvcrt.locking(lock_file.fileno(), msvcrt.LK_NBLCK, 1)
+        return True
+    except OSError:
+        return False
+
 
 os.environ.setdefault("TF_CPP_MIN_LOG_LEVEL", "2")
 
@@ -1779,9 +1800,7 @@ def main() -> int:
     suite_dir.mkdir(parents=True, exist_ok=True)
     lock_path = suite_dir / ".suite.lock"
     with open(lock_path, "w", encoding="utf-8") as lock_file:
-        try:
-            fcntl.flock(lock_file.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError:
+        if not _try_lock(lock_file):
             print(
                 f"ERROR: Otra instancia de la suite ya posee el lock ({lock_path}).",
                 file=sys.stderr,

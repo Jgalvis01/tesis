@@ -1,0 +1,250 @@
+{
+  "adenda": "v8.0",
+  "phase": "Fase 1",
+  "diagnostic": false,
+  "generated_at": "2026-11-08T20:26:14+00:00",
+  "keras": {
+    "path": "mobilenetv3_seed44_384_DESPLEGABLE.keras",
+    "sha256": "d91001044039971a9a493caefea6931b41a2ba035c0e0f3e353163dc9e3f6d21",
+    "matches_expected": true
+  },
+  "preregistro": {
+    "T": 3.2933464365810954,
+    "t_equilibrado": 0.2,
+    "t_alta_sensibilidad": 0.11,
+    "input_size": 384
+  },
+  "versions": {
+    "python": "3.12.10",
+    "tensorflow": "2.21.0",
+    "keras": "3.15.1",
+    "opencv": "5.0.0",
+    "onnx": "1.23.2",
+    "onnxruntime": "1.31.1"
+  },
+  "val": {
+    "n": 1431,
+    "dir": "preprocessing/data/processed_384/ham10000",
+    "order": "image_id ascendente",
+    "class_counts": {
+      "akiec": 47,
+      "bcc": 74,
+      "bkl": 157,
+      "df": 16,
+      "mel": 159,
+      "nv": 958,
+      "vasc": 20
+    }
+  },
+  "float32": {
+    "original_policies": {
+      "float32": 4,
+      "mixed_float16": 190
+    },
+    "n": 1431,
+    "comparisons_dmel": {
+      "float32_vs_original_cpu": {
+        "p99": 0.023606103658676162,
+        "max": 0.058700501918792725,
+        "frac_le_0.01": 0.9566736547868623
+      },
+      "original_cpu_vs_original_gpu": {
+        "p99": 0.026738680899143247,
+        "max": 0.08804363012313843,
+        "frac_le_0.01": 0.9573724668064291
+      },
+      "float32_vs_original_gpu": {
+        "p99": 0.031738676130771665,
+        "max": 0.1070588231086731,
+        "frac_le_0.01": 0.9545772187281621
+      },
+      "gpu_vs_gpu_preregistro": {
+        "max_all_classes": 0.025859177112579346
+      }
+    },
+    "lab_matching": "asignación óptima L1 por clase con las probabilidades del original en CPU",
+    "c1_argmax": {
+      "agree_frac": 0.9993011879804332,
+      "n_disagree": 1,
+      "min": 0.995,
+      "pass": true
+    },
+    "c2_noise": {
+      "limits": {
+        "p99": 0.029412548989057572,
+        "max": 0.09684799313545228
+      },
+      "factor": 1.1,
+      "definitive": {
+        "compared": "float32_vs_original_cpu (mismo equipo)",
+        "pass": true
+      },
+      "literal_initial_wording": {
+        "compared": "float32_vs_original_gpu",
+        "pass": false,
+        "status": "redacción inicial errónea; informativo, no decide"
+      },
+      "pass": true
+    },
+    "c3_decision_change": {
+      "max_frac": 0.005,
+      "equilibrado": {
+        "t": 0.2,
+        "n_changed": 2,
+        "frac": 0.001397624039133473,
+        "pass": true
+      },
+      "alta_sensibilidad": {
+        "t": 0.11,
+        "n_changed": 2,
+        "frac": 0.001397624039133473,
+        "pass": true
+      },
+      "pass": true
+    },
+    "c4": "reproducción del preregistro (paso 4)",
+    "initial_criterion": {
+      "dmel_le": 0.01,
+      "frac_min": 0.99,
+      "frac_obtained": 0.9566736547868623,
+      "pass": false,
+      "status": "sustituido (decisión PARADA 1, opción A)"
+    },
+    "pass_c1_c3": true,
+    "c4_prereg_pass": true
+  },
+  "lab_reproduction_original": {
+    "n": 1431,
+    "max_abs_dp_median": 2.2649765014648438e-06,
+    "max_abs_dp_p95": 0.016255557537078857,
+    "max_abs_dp_max": 0.08804363012313843,
+    "argmax_agree": 1429
+  },
+  "export": {
+    "via": "keras.Model.export(format='onnx')",
+    "attempts": [
+      {
+        "via": "keras.Model.export(format='onnx')",
+        "ok": true
+      }
+    ]
+  },
+  "onnx": {
+    "opset": 17,
+    "input_name": "image",
+    "input_shape": [
+      "unk__1096",
+      384,
+      384,
+      3
+    ],
+    "input_elem_type": "FLOAT",
+    "output_name": "Identity:0",
+    "output_shape": [
+      "unk__1097",
+      7
+    ],
+    "output_elem_type": "FLOAT",
+    "size_bytes": 12950873,
+    "ops": [
+      "Add",
+      "Clip",
+      "Conv",
+      "GlobalAveragePool",
+      "MatMul",
+      "Mul",
+      "Pad",
+      "Relu",
+      "Reshape",
+      "Softmax",
+      "Squeeze",
+      "Transpose"
+    ],
+    "dynamic_batch": true,
+    "shape_ok": true
+  },
+  "onnx_parity": {
+    "n": 1431,
+    "dp_max": 4.5180320739746094e-05,
+    "argmax_agree": 1431,
+    "softmax_sum_min": 0.9999998446483596,
+    "softmax_sum_max": 1.0000001690648377,
+    "criteria": {
+      "dp_max": 0.0001,
+      "argmax_agree": "100 %"
+    },
+    "pass": true
+  },
+  "prereg_reproduction": {
+    "T": 3.2933464365810954,
+    "argmax": {
+      "macro_f1": 0.7331212502877841,
+      "registered": 0.7339162419107421,
+      "delta": -0.0007949916229580412,
+      "tol": 0.005,
+      "pass": true
+    },
+    "equilibrado": {
+      "t": 0.2,
+      "metrics": {
+        "mel_sensitivity": {
+          "onnx": 0.710691823899371,
+          "registered": 0.7169811320754716,
+          "delta": -0.0062893081761006275,
+          "pass": true
+        },
+        "mel_specificity": {
+          "onnx": 0.914308176100629,
+          "registered": 0.9150943396226415,
+          "delta": -0.0007861635220125507,
+          "pass": true
+        },
+        "accuracy": {
+          "onnx": 0.8245981830887491,
+          "registered": 0.8252969951083159,
+          "delta": -0.0006988120195667857,
+          "pass": true
+        },
+        "macro_f1": {
+          "onnx": 0.7269035972717413,
+          "registered": 0.7276535035334586
+        }
+      }
+    },
+    "alta_sensibilidad": {
+      "t": 0.11,
+      "metrics": {
+        "mel_sensitivity": {
+          "onnx": 0.8113207547169812,
+          "registered": 0.8113207547169812,
+          "delta": 0.0,
+          "pass": true
+        },
+        "mel_specificity": {
+          "onnx": 0.8364779874213837,
+          "registered": 0.8349056603773585,
+          "delta": 0.0015723270440252124,
+          "pass": true
+        },
+        "accuracy": {
+          "onnx": 0.7763801537386443,
+          "registered": 0.7749825296995109,
+          "delta": 0.0013976240391334604,
+          "pass": true
+        },
+        "macro_f1": {
+          "onnx": 0.7023697850269313,
+          "registered": 0.7025142304863524
+        }
+      }
+    },
+    "pass": true
+  },
+  "manifest": {
+    "path": "web/public/models/model_manifest.json",
+    "onnx_sha256": "f2895c518cc9c63336fc312e91604d9642bfe3c7afba85bfacc30ab16f706da6",
+    "onnx_size_bytes": 12950873
+  },
+  "pass": true,
+  "exit_code": 0
+}

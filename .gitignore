@@ -80,3 +80,6 @@ web/tests/fixtures/
 web/test-results/
 web/playwright-report/
 web/blob-report/
+
+# Recursos copiados desde node_modules por scripts/copy-vendor.mjs
+web/public/vendor/

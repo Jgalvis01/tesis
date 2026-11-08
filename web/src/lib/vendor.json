@@ -1,0 +1,10 @@
+{
+  "ort": {
+    "version": "1.31.1",
+    "base": "/vendor/ort/1.31.1/"
+  },
+  "opencv": {
+    "version": "5.0.0",
+    "url": "/vendor/opencv/5.0.0/opencv.js"
+  }
+}

@@ -15,7 +15,10 @@ export interface Row {
   r: ItemResult;
   suspect: boolean;
   pMel: number;
+  /** Clasificación según la regla del modo activo (mel si p_cal[mel] ≥ t; si no, argmax de las otras 6). */
   cls: number;
+  /** Clase con mayor probabilidad calibrada (se muestra en el detalle). */
+  top: number;
 }
 
 export function Results({ a }: { a: Analysis }) {
@@ -33,7 +36,7 @@ export function Results({ a }: { a: Analysis }) {
         const r = a.results.get(f.id);
         if (!r) return [];
         const d = decisionFor(r.pCal, t, m.mel_index);
-        return [{ f, r, suspect: d.melSuspected, pMel: d.pMel, cls: r.argmaxIndex }];
+        return [{ f, r, suspect: d.melSuspected, pMel: d.pMel, cls: d.predIndex, top: r.argmaxIndex }];
       }),
     [a.accepted, a.results, t, m.mel_index],
   );
@@ -95,7 +98,7 @@ export function Results({ a }: { a: Analysis }) {
       </h2>
       <p className="card-sub">
         Modo: <strong>{a.mode === "alta_sensibilidad" ? "Alta sensibilidad (cribado)" : "Equilibrado"}</strong> · umbral de melanoma{" "}
-        {t.toLocaleString("es-CO")} · probabilidades calibradas
+        {t.toLocaleString("es-CO")} · probabilidades calibradas · la clasificación sigue la regla del modo
       </p>
 
       <div className="stats" data-testid="stats">
@@ -159,7 +162,7 @@ export function Results({ a }: { a: Analysis }) {
                 {sortBtn("pMel", "Prob. melanoma")}
               </th>
               <th scope="col" aria-sort={ariaSort("cls")}>
-                {sortBtn("cls", "Clase más probable")}
+                {sortBtn("cls", "Clasificación")}
               </th>
               <th scope="col" aria-sort={ariaSort("low")}>
                 {sortBtn("low", "Confianza")}
@@ -204,7 +207,7 @@ export function Results({ a }: { a: Analysis }) {
               <th>Archivo</th>
               <th>Sospecha de melanoma</th>
               <th>Prob. melanoma</th>
-              <th>Clase más probable</th>
+              <th>Clasificación</th>
               <th>Confianza</th>
             </tr>
           </thead>
@@ -242,6 +245,7 @@ function ResultRow({ x, a, onOpen }: { x: Row; a: Analysis; onOpen: () => void }
       data-suspect={x.suspect ? "si" : "no"}
       data-pmel={x.pMel}
       data-cls={m.classes[x.cls].code}
+      data-top={m.classes[x.top].code}
       data-low={x.r.lowConfidence ? "si" : "no"}
       data-ms={Math.round(x.r.ms)}
     >
@@ -268,7 +272,9 @@ function ResultRow({ x, a, onOpen }: { x: Row; a: Analysis; onOpen: () => void }
       <td className="num" data-label="Prob. melanoma">
         {pct(x.pMel)}
       </td>
-      <td data-label="Clase más probable">{m.classes[x.cls].name_es}</td>
+      <td data-label="Clasificación" data-testid="cell-clasificacion">
+        {m.classes[x.cls].name_es}
+      </td>
       <td data-label="Confianza">
         {x.r.lowConfidence ? (
           <span className="badge badge-warn">

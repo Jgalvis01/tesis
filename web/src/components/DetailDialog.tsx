@@ -87,6 +87,18 @@ export function DetailDialog({ row, a, onClose }: { row: Row; a: Analysis; onClo
               </span>
             )}
           </div>
+          <dl className="detail-facts">
+            <div>
+              <dt>Clasificación ({a.mode === "alta_sensibilidad" ? "alta sensibilidad" : "equilibrado"})</dt>
+              <dd data-testid="detail-clasificacion">{m.classes[row.cls].name_es}</dd>
+            </div>
+            <div>
+              <dt>Clase con mayor probabilidad</dt>
+              <dd data-testid="detail-top">
+                {m.classes[row.top].name_es} <span className="muted">({pct(row.r.pCal[row.top])})</span>
+              </dd>
+            </div>
+          </dl>
           <h3 className="small muted" style={{ marginBottom: 10 }}>
             Probabilidad calibrada por clase
           </h3>

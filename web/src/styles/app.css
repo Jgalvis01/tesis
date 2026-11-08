@@ -693,6 +693,30 @@ dialog.detail::backdrop {
   color: var(--text-muted);
   margin-top: 4px;
 }
+.detail-facts {
+  margin: 0 0 18px;
+  display: grid;
+  gap: 8px;
+}
+.detail-facts > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--primary-100);
+}
+.detail-facts dt {
+  color: var(--text-muted);
+  font-size: 0.9375rem;
+}
+.detail-facts dd {
+  margin: 0;
+  font-weight: 600;
+  text-align: right;
+}
+.detail-facts dd .muted {
+  white-space: nowrap;
+}
 .detail-verdict {
   margin-bottom: 16px;
   display: flex;

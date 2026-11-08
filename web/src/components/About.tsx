@@ -103,6 +103,11 @@ export function About({ manifest: m }: { manifest: ModelManifest | null }) {
           <strong>{modeText(m, "equilibrado").title}</strong>: {modeText(m, "equilibrado").text}
         </li>
         <li>
+          <strong>Clasificación</strong>: la columna de resultados muestra la clase que da la regla del modo activo (melanoma si su probabilidad
+          calibrada alcanza el umbral; si no, la más probable entre las otras seis). Es la misma regla con la que se calcularon las métricas de
+          cada modo en la tabla anterior. La clase con mayor probabilidad aparece en el detalle de cada imagen.
+        </li>
+        <li>
           <strong>Baja confianza</strong>: la probabilidad calibrada más alta es menor que {pct(m.low_confidence_below, 0)}; el modelo no se
           inclina claramente por ninguna clase.
         </li>

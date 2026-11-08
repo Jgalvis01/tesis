@@ -1,0 +1,11 @@
+# Binarios: Git no debe convertir finales de línea (la app verifica el SHA-256 del modelo).
+*.onnx binary
+*.wasm binary
+*.keras binary
+*.npy binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.bmp binary
+*.webp binary
+*.zip binary

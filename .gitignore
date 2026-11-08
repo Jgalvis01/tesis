@@ -70,3 +70,13 @@ datasets/
 # NVIDIA / CUDA cache
 .nv/
 .triton/
+
+# App web (Adenda v8.0)
+# Modelo .keras, imágenes de HAM10000 y fixtures derivados: no se versionan (licencia CC BY-NC del dataset)
+local_assets/
+web/node_modules/
+web/dist/
+web/tests/fixtures/
+web/test-results/
+web/playwright-report/
+web/blob-report/

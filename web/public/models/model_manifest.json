@@ -1,0 +1,306 @@
+{
+  "name": "mobilenetv3_seed44_384",
+  "version": "1.0.0",
+  "created_at": "2026-11-08T20:27:01+00:00",
+  "origin": {
+    "arch": "mobilenetv3",
+    "seed": 44,
+    "recipe": "pretrained_v2",
+    "run": "experiments/suite_main_v2/mobilenetv3/seed44",
+    "checkpoint": "last_model.keras",
+    "checkpoint_sha256": "d91001044039971a9a493caefea6931b41a2ba035c0e0f3e353163dc9e3f6d21",
+    "tag": "suite-main-v2-frozen",
+    "tag_commit": "28aec4dd96c5528eb47a74406e62fa0047668761",
+    "export_commit": "ac353d5e853104621d48392daa3fb6066ba53ebf",
+    "preregistro": "docs/resultados/fase_e2/preregistro.json",
+    "export_via": "keras.Model.export(format='onnx')",
+    "precision": "float32 (mixed_float16 retirado; pesos copiados del .keras)"
+  },
+  "file": "mobilenetv3_seed44_384.onnx",
+  "sha256": "f2895c518cc9c63336fc312e91604d9642bfe3c7afba85bfacc30ab16f706da6",
+  "size_bytes": 12950873,
+  "onnx": {
+    "opset": 17,
+    "input_name": "image",
+    "output_name": "Identity:0"
+  },
+  "input": {
+    "shape": [
+      "N",
+      384,
+      384,
+      3
+    ],
+    "layout": "NHWC",
+    "dtype": "float32",
+    "range": [
+      0,
+      255
+    ],
+    "channel_order": "RGB"
+  },
+  "output": {
+    "shape": [
+      "N",
+      7
+    ],
+    "type": "softmax_probabilities"
+  },
+  "classes": [
+    {
+      "index": 0,
+      "code": "akiec",
+      "name_es": "Queratosis actínica / carcinoma intraepidérmico"
+    },
+    {
+      "index": 1,
+      "code": "bcc",
+      "name_es": "Carcinoma basocelular"
+    },
+    {
+      "index": 2,
+      "code": "bkl",
+      "name_es": "Lesión queratósica benigna"
+    },
+    {
+      "index": 3,
+      "code": "df",
+      "name_es": "Dermatofibroma"
+    },
+    {
+      "index": 4,
+      "code": "mel",
+      "name_es": "Melanoma"
+    },
+    {
+      "index": 5,
+      "code": "nv",
+      "name_es": "Nevo melanocítico"
+    },
+    {
+      "index": 6,
+      "code": "vasc",
+      "name_es": "Lesión vascular"
+    }
+  ],
+  "mel_index": 4,
+  "temperature": 3.2933464365810954,
+  "calibration": "p_cal = softmax(log(max(p, 1e-12)) / T)",
+  "decision_rule": "mel si p_cal[mel] >= t; si no, argmax de las otras 6 clases",
+  "thresholds": {
+    "equilibrado": 0.2,
+    "alta_sensibilidad": 0.11
+  },
+  "default_mode": "alta_sensibilidad",
+  "low_confidence_below": 0.4,
+  "preprocessing": {
+    "source": "preprocessing/src (orchestrator, resize.py, denoise.py, contrast.py) + preprocessing/config/pipeline_config_384.yaml",
+    "opencv_version": "5.0.0",
+    "input_decode": "RGB uint8 (cv2.imread + COLOR_BGR2RGB; orientación EXIF aplicada; alfa descartado)",
+    "stages": [
+      {
+        "name": "resize",
+        "color_space": "RGB",
+        "op": "pad",
+        "target": [
+          384,
+          384
+        ],
+        "scale": "min(384/w, 384/h)",
+        "new_size_rounding": "int() (truncado)",
+        "interpolation": "INTER_AREA",
+        "padding": {
+          "type": "BORDER_CONSTANT",
+          "value": [
+            0,
+            0,
+            0
+          ],
+          "top": "(384-new_h)//2",
+          "left": "(384-new_w)//2"
+        }
+      },
+      {
+        "name": "median",
+        "color_space": "RGB",
+        "op": "medianBlur",
+        "ksize": 3
+      },
+      {
+        "name": "hair",
+        "color_space": "RGB (máscara en gris COLOR_RGB2GRAY)",
+        "op": "blackhat + threshold + inpaint",
+        "kernel": {
+          "shape": "MORPH_CROSS",
+          "size": [
+            17,
+            17
+          ]
+        },
+        "threshold": {
+          "value": 10,
+          "max": 255,
+          "type": "THRESH_BINARY"
+        },
+        "inpaint": {
+          "radius": 1,
+          "method": "INPAINT_TELEA"
+        }
+      },
+      {
+        "name": "clahe",
+        "color_space": "RGB → LAB (8 bits) → RGB",
+        "op": "createCLAHE sobre el canal L",
+        "clip_limit": 2.0,
+        "tile_grid_size": [
+          8,
+          8
+        ]
+      }
+    ],
+    "disabled": [
+      "illumination_correction",
+      "roi_segmentation",
+      "normalize"
+    ],
+    "model_input": "RGB float32 en [0, 255] (el reescalado a [-1, 1] está dentro del grafo)"
+  },
+  "test_metrics": {
+    "source": "docs/resultados/fase_e2/deployable_test_summary.json",
+    "n_test": 1431,
+    "bootstrap": {
+      "n_boot": 1000,
+      "seed": 42,
+      "method": "percentil 2.5–97.5"
+    },
+    "argmax": {
+      "threshold": null,
+      "decision": "argmax",
+      "accuracy": 0.8176100628930818,
+      "balanced_accuracy": 0.6172367886058413,
+      "macro_f1": 0.647342499959202,
+      "weighted_f1": 0.8143946478129561,
+      "mel_sensitivity": 0.5094339622641509,
+      "mel_specificity": 0.9551886792452831,
+      "mel_precision": 0.5869565217391305,
+      "mel_auc": 0.9027332779557771,
+      "macro_auc_ovr": 0.9432034956010334,
+      "ci95": {
+        "accuracy": [
+          0.7980433263452131,
+          0.8371767994409504
+        ],
+        "balanced_accuracy": [
+          0.561241983222578,
+          0.6748250214736415
+        ],
+        "macro_f1": [
+          0.5851709758855965,
+          0.6952879443364016
+        ],
+        "weighted_f1": [
+          0.7945473236069518,
+          0.8346121314901749
+        ],
+        "mel_sensitivity": [
+          0.43870083959346,
+          0.5817023172905527
+        ],
+        "mel_specificity": [
+          0.9447503851466214,
+          0.96640625
+        ],
+        "mel_auc": [
+          0.8793319324052183,
+          0.9242082197659219
+        ]
+      }
+    },
+    "equilibrado": {
+      "threshold": 0.2,
+      "decision": "mel_threshold",
+      "accuracy": 0.7987421383647799,
+      "balanced_accuracy": 0.6177330707635444,
+      "macro_f1": 0.6404529285817668,
+      "weighted_f1": 0.8049656790347645,
+      "mel_sensitivity": 0.7232704402515723,
+      "mel_specificity": 0.8962264150943396,
+      "mel_precision": 0.46558704453441296,
+      "mel_auc": 0.9027332779557771,
+      "macro_auc_ovr": 0.9432034956010334,
+      "ci95": {
+        "accuracy": [
+          0.7777777777777778,
+          0.8197064989517819
+        ],
+        "balanced_accuracy": [
+          0.562259518542108,
+          0.6742543086365594
+        ],
+        "macro_f1": [
+          0.5800113317045672,
+          0.6900122650994315
+        ],
+        "weighted_f1": [
+          0.7846618621468243,
+          0.8260474665409966
+        ],
+        "mel_sensitivity": [
+          0.6515977484303962,
+          0.7888272700384502
+        ],
+        "mel_specificity": [
+          0.8799682034976153,
+          0.9136366313747957
+        ],
+        "mel_auc": [
+          0.8793319324052183,
+          0.9242082197659219
+        ]
+      }
+    },
+    "alta_sensibilidad": {
+      "threshold": 0.11,
+      "decision": "mel_threshold",
+      "accuracy": 0.7554157931516422,
+      "balanced_accuracy": 0.6001434937972018,
+      "macro_f1": 0.620043560783008,
+      "weighted_f1": 0.7735008837072798,
+      "mel_sensitivity": 0.8050314465408805,
+      "mel_specificity": 0.8231132075471698,
+      "mel_precision": 0.3626062322946176,
+      "mel_auc": 0.9027332779557771,
+      "macro_auc_ovr": 0.9432034956010334,
+      "ci95": {
+        "accuracy": [
+          0.7323375262054508,
+          0.7777777777777778
+        ],
+        "balanced_accuracy": [
+          0.5440540319847953,
+          0.6574890234860618
+        ],
+        "macro_f1": [
+          0.5606129255053971,
+          0.6723525644983686
+        ],
+        "weighted_f1": [
+          0.7521771465608985,
+          0.7939271829895048
+        ],
+        "mel_sensitivity": [
+          0.7455621301775148,
+          0.8644142572283151
+        ],
+        "mel_specificity": [
+          0.8029414087877328,
+          0.845201767005473
+        ],
+        "mel_auc": [
+          0.8793319324052183,
+          0.9242082197659219
+        ]
+      }
+    }
+  }
+}

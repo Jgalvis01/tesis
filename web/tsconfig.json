@@ -17,5 +17,5 @@
     "noEmit": true,
     "types": ["vite/client", "node"]
   },
-  "include": ["src", "tests", "vite.config.ts", "playwright.config.ts", "vitest.config.ts", "security-headers.ts"]
+  "include": ["src", "tests", "vite.config.ts", "playwright.config.ts", "vitest.config.ts", "security-headers.ts", "security-headers.test.ts"]
 }

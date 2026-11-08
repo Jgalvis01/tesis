@@ -14,7 +14,9 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
     "test:parity": "playwright test --project=parity",
-    "test:e2e": "playwright test --project=e2e-chromium --project=e2e-firefox"
+    "test:e2e": "npm run build && playwright test --project=e2e-chromium --project=e2e-firefox",
+    "test:a11y": "npm run build && playwright test --project=a11y",
+    "test:perf": "npm run build && playwright test --project=perf-chromium --project=perf-firefox && node scripts/merge-perf-report.mjs"
   },
   "dependencies": {
     "@techstark/opencv-js": "5.0.0-release.1",

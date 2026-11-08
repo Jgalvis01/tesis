@@ -5,6 +5,7 @@
 Este documento consolida la arquitectura de extremo a extremo del proyecto de tesis para la clasificación automatizada de 7 tipos de lesiones cutáneas (incluyendo melanoma) sobre el dataset HAM10000:
 1. **Módulo de Preprocesamiento (`preprocessing/`)**: ingesta (imagen única o lote), validación en memoria, curación de metadatos mediante adaptadores multi-dataset (`HAM10000Adapter`, `ISICAdapter`, `PH2Adapter`), deduplicación y pipeline de acondicionamiento de imagen (resize 224×224 con preservación de proporción por `pad`, reducción de ruido con mediana 3×3 + remoción morfológica de vello por top-hat e inpainting, y mejora de contraste CLAHE en espacio LAB).
 2. **Módulo de Entrenamiento y Evaluación (`training/`)**: particionado reproducible libre de fuga de datos por `lesion_id` (`StratifiedGroupKFold`), carga en `tf.data` con aumento de datos online determinístico por semilla, entrenamiento en GPU con precisión mixta (`mixed_float16`) para 5 arquitecturas (`densenet121`, `resnet50`, `mobilenetv3`, `densenet121_bilstm`, `cnn_bilstm`), orquestación de suite multi-semilla (`run_suite.py`) y evaluación rigurosa (validación antes de abrir test).
+3. **Aplicación web (`web/`, objetivo 4)**: sitio estático (React + TypeScript + Vite, desplegado en Vercel) que ejecuta en el navegador el modelo desplegable de la Fase E2 (MobileNetV3Large, 384 px, semilla 44) exportado a ONNX, con el mismo preprocesamiento replicado en OpenCV.js. Las imágenes no salen del dispositivo. Detalle en [`app_web.md`](app_web.md) y §5.
 
 ---
 
@@ -33,6 +34,12 @@ tesis/
 │   ├── src/                    # ingestion, curation, preprocessing, pipeline, io, utils
 │   ├── tests/                  # Pruebas unitarias (test_abcd.py)
 │   └── README.md
+├── web/                        # App web: inferencia en el navegador (React + Vite, Vercel)
+│   ├── public/models/          # mobilenetv3_seed44_384.onnx + model_manifest.json
+│   ├── src/lib/                # preprocess (OpenCV.js), model (onnxruntime-web), worker, postprocess, files, zip
+│   ├── src/components/         # Interfaz
+│   ├── tests/                  # Paridad JS ↔ Python, E2E, accesibilidad y rendimiento (Playwright)
+│   └── vercel.json             # Cabeceras de seguridad y caché
 ├── training/                   # Entrenamiento, suite experimental, evaluación y exportación
 │   ├── config/
 │   │   ├── training_config.yaml
@@ -111,7 +118,38 @@ Las imágenes procesadas se almacenan siempre como PNG `uint8` en el rango `[0, 
 
 ---
 
-## 5. Historial de cambios
+## 5. Aplicación web (`web/`)
+
+### 5.1 Sustitución del backend Python por inferencia en el navegador
+El anteproyecto preveía un backend Python (Flask/FastAPI) que recibiera las imágenes y ejecutara el modelo. Se sustituye por **inferencia 100 % en el navegador**, servida como sitio estático en Vercel (Adenda v8.0). Motivos:
+- Las funciones de Vercel limitan el cuerpo de cada petición a **4.5 MB**, insuficiente para cargas de varias imágenes o ZIP.
+- TensorFlow no cabe en el límite de tamaño de las funciones de Vercel.
+- Privacidad: las imágenes clínicas no salen del dispositivo del usuario.
+
+### 5.2 Flujo
+```text
+Archivo / varios / carpeta / ZIP (JSZip, límites 500 imágenes y 500 MB)
+        │  normalización y filtros (files.ts, zip.ts)
+        ▼
+Web Worker de inferencia (módulo ES)
+  decodificación (createImageBitmap, orientación EXIF) → RGB
+  preprocesamiento OpenCV.js 5.0 (idéntico a preprocessing/src: pad+INTER_AREA 384 → mediana 3 → vello → CLAHE)
+  ONNX (onnxruntime-web 1.31, WASM SIMD, hilos con aislamiento de origen) → softmax (7)
+        ▼
+Hilo principal: calibración T = 3.2933 → umbral MEL del modo (0.11 alta sensibilidad / 0.20 equilibrado)
+  → tabla, detalle, exportación CSV/JSON
+```
+
+### 5.3 Trazabilidad con la tesis
+- El ONNX se exporta del `last_model.keras` de `suite_main_v2/mobilenetv3/seed44` (tag `suite-main-v2-frozen`) sin mixed precision y reproduce el preregistro de la Fase E2 en val (`docs/resultados/app_web_export.json`).
+- La paridad JS ↔ Python es idéntica bit a bit en todas las etapas del preprocesamiento en Chromium y Firefox (`docs/resultados/app_web_paridad.md`).
+- La temperatura y los umbrales se leen del preregistro; no se recalibran.
+
+---
+
+## 6. Historial de cambios
+
+- **2026-11-08:** Añadida la aplicación web (Adenda v8.0): inferencia en el navegador con ONNX y OpenCV.js en lugar del backend Python (Flask/FastAPI) del anteproyecto, por los límites de Vercel (4.5 MB por petición; TensorFlow no cabe en sus funciones) y por privacidad. Nueva carpeta `web/` y documento [`app_web.md`](app_web.md).
 
 - **2026-10-26:** Fusionado `preprocessing/ARQUITECTURA.md` en este documento. Archivados notebooks de Colab, motor de aumento offline (`archive/legacy_offline_augmentation/`), `split_generator.py` y `focal_loss.py`. Documentada la arquitectura unificada de 5 modelos, la receta `pretrained_v1` (r3), la receta `scratch_v1` y la gobernanza de las Fases C–E. Aclarado que el resultado histórico de test de E1_B (`accuracy=0.5947`, `MEL recall=0.8365`) provino de un umbral `mel_threshold=0.17` activo por defecto y que el muestreo balanceado (`r6`) colapsó y fue retirado.
 - **2026-10-22:** Documentada la ejecución real de E1_B y el uso de 10.015 imágenes procesadas con augmentación online.

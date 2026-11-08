@@ -155,7 +155,19 @@ test.describe("modos, exportación, detalle y cancelación", () => {
     const lines = csv.trim().split(/\r\n/);
     expect(lines).toHaveLength(3);
     const header = lines[0].split(",");
-    for (const col of ["archivo", "ruta", "modo", "umbral", "sospecha_melanoma", "clase_final", "p_cal_mel", "baja_confianza", "version_modelo", "fecha"]) {
+    for (const col of [
+      "archivo",
+      "ruta",
+      "modo",
+      "umbral",
+      "sospecha_melanoma",
+      "clasificacion_regla",
+      "clase_mayor_probabilidad",
+      "p_cal_mel",
+      "baja_confianza",
+      "version_modelo",
+      "fecha",
+    ]) {
       expect(header).toContain(col);
     }
     const ui = await rows(page);
@@ -245,8 +257,44 @@ test.describe("decisión frente a los fixtures de Python", () => {
         expect(r.pMel).toBeCloseTo(pm(it), 4);
         // Coherencia con la regla de decisión en TypeScript.
         expect(decide(calibrate(it.probs_raw, T), fx.model.thresholds[mode], mel) === mel).toBe(it.decisions[mode].mel_suspected);
+        // La columna «Clasificación» es la clase de la regla del modo (la de las métricas de la tesis).
+        expect(r.cls, `${it.image_id} ${mode}`).toBe(it.decisions[mode].pred_code);
       }
     }
+  });
+
+  test("Clasificación sigue la regla del modo: p_mel entre 0.11 y 0.20", async ({ page }) => {
+    const fx = loadFixtures();
+    const manifest = JSON.parse(readFileSync(join(FIXTURES, "..", "..", "public", "models", "model_manifest.json"), "utf8"));
+    const name = (code: string) => manifest.classes.find((c: { code: string }) => c.code === code).name_es as string;
+    const it = fx.items.find((x: any) => x.probs_calibrated[4] >= 0.11 && x.probs_calibrated[4] < 0.2);
+    test.skip(!it, "Ningún fixture con p_mel entre 0.11 y 0.20");
+    const other = it.decisions.equilibrado.pred_code as string;
+    expect(other).not.toBe("mel");
+    expect(it.decisions.alta_sensibilidad.pred_code).toBe("mel");
+
+    await openApp(page);
+    await page.getByTestId("input-single").setInputFiles(asBuffer(`${it.image_id}.jpg`, readFileSync(join(FIXTURES, it.file)), "image/jpeg"));
+    await processAll(page, 1);
+    const cell = page.getByTestId("cell-clasificacion");
+
+    await expect(page.getByTestId("mode-alta_sensibilidad")).toBeChecked();
+    await expect(cell).toHaveText("Melanoma");
+    expect((await rows(page))[0].suspect).toBe(true);
+
+    await page.getByTestId("mode-equilibrado").check();
+    await expect(cell).toHaveText(name(other));
+    expect((await rows(page))[0].suspect).toBe(false);
+
+    // El detalle muestra la clasificación del modo y, aparte, la clase con mayor probabilidad.
+    await page.getByRole("button", { name: new RegExp(`Ver detalle de ${it.image_id}`) }).click();
+    await expect(page.getByTestId("detail-clasificacion")).toHaveText(name(other));
+    const topCode = manifest.classes[it.probs_calibrated.indexOf(Math.max(...it.probs_calibrated))].code;
+    await expect(page.getByTestId("detail-top")).toContainText(name(topCode));
+    await page.keyboard.press("Escape");
+
+    await page.getByTestId("mode-alta_sensibilidad").check();
+    await expect(cell).toHaveText("Melanoma");
   });
 });
 

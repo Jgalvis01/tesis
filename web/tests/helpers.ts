@@ -44,6 +44,8 @@ export async function rows(page: Page) {
       suspect: e.getAttribute("data-suspect") === "si",
       pMel: Number(e.getAttribute("data-pmel")),
       cls: e.getAttribute("data-cls")!,
+      top: e.getAttribute("data-top")!,
+      clasificacion: (e.querySelector('[data-testid="cell-clasificacion"]')?.textContent ?? "").trim(),
       low: e.getAttribute("data-low") === "si",
       ms: Number(e.getAttribute("data-ms")),
     })),

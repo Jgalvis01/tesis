@@ -11,11 +11,21 @@ export interface InputFile {
   file: File;
 }
 
-export type RejectReason = "extension" | "decode" | "empty" | "duplicate" | "invalid-path" | "nested-zip" | "limit" | "zip";
+export type RejectReason =
+  | "extension"
+  | "decode"
+  | "process"
+  | "empty"
+  | "duplicate"
+  | "invalid-path"
+  | "nested-zip"
+  | "limit"
+  | "zip";
 
 export const REJECT_LABELS: Record<RejectReason, string> = {
   extension: "Extensión no admitida",
   decode: "No se pudo decodificar",
+  process: "No se pudo procesar",
   empty: "Archivo vacío",
   duplicate: "Duplicado",
   "invalid-path": "Ruta no válida",

@@ -54,8 +54,12 @@ test("estados principales sin violaciones graves o críticas", async ({ page, br
 });
 
 async function auditStates(page: Page, browser: import("@playwright/test").Browser) {
+  await page.goto("/");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("melanoma");
+  expect(serious(await audit(page, "Página de inicio"))).toEqual([]);
+
   await openApp(page);
-  expect(serious(await audit(page, "Inicio (modelo listo)"))).toEqual([]);
+  expect(serious(await audit(page, "Análisis (modelo listo)"))).toEqual([]);
 
   await page.getByTestId("input-multi").setInputFiles(["sintetica_01.jpg", "sintetica_02.png", "sintetica_04.webp", "danada.jpg"].map((f) => join(ASSETS, f)));
   await page.getByTestId("input-folder").setInputFiles(join(ASSETS, "carpeta"));
@@ -91,11 +95,11 @@ test("navegable con teclado: foco visible y orden lógico", async ({ page }) => 
   await page.keyboard.press("Tab");
   await expect(page.getByRole("link", { name: "Saltar al contenido" })).toBeFocused();
   const focusOrder: string[] = [];
-  for (let i = 0; i < 8; i++) {
+  for (let i = 0; i < 16; i++) {
     await page.keyboard.press("Tab");
     focusOrder.push(await page.evaluate(() => (document.activeElement as HTMLElement)?.innerText || (document.activeElement as HTMLInputElement)?.value || ""));
   }
-  expect(focusOrder.join("|")).toContain("Seleccionar imagen");
+  expect(focusOrder.join("|").toLowerCase()).toContain("seleccionar imagen");
   // El foco es visible (box-shadow del anillo de foco).
   const ring = await page.evaluate(() => getComputedStyle(document.activeElement as Element).boxShadow);
   expect(ring).not.toBe("none");

@@ -151,7 +151,7 @@ export function About({ manifest: m }: { manifest: ModelManifest | null }) {
         (uso no comercial).
       </p>
       <p>
-        <a href="#">Volver al análisis</a>
+        <a href="#analisis">Volver al análisis</a>
       </p>
     </article>
   );

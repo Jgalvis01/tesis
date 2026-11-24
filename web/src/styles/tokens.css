@@ -1,20 +1,27 @@
-/* Tokens de diseño (Adenda v8.0 §5.2): tema de salud, fondos claros, texto negro. */
+/* Tokens de diseño. Tema claro (página de inicio) por defecto; el tablero usa .theme-dark (theme.css). */
 :root {
-  --bg: #f4f8fb;
+  --bg: #f1f4f6;
   --surface: #ffffff;
-  --primary-50: #eaf4fb;
-  --primary-100: #d3e8f6;
-  --primary-500: #3b8fd0;
-  --primary-700: #1e5f8c;
-  --text: #111111;
-  --text-muted: #4a5563;
+  --primary-50: #e8f6f9;
+  --primary-100: #d2e6ec;
+  --primary-500: #06b6d4;
+  --primary-700: #0b6577;
+  --text: #11181c;
+  --text-muted: #4b5a63;
   --alert-bg: #fdecec;
   --alert: #b42318;
+  --alert-border: #f4c7c3;
   --warn-bg: #fff6e5;
   --warn: #8a5300;
+  --warn-border: #f1d9a8;
+  --row-alt: #f7fafb;
+  --on-primary: #04222b;
+  --accent: #c2410c;
 
-  --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --radius: 10px;
+  --font: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-display: "Space Grotesk", "Inter", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Consolas, monospace;
+  --radius: 8px;
   --radius-sm: 6px;
   --shadow: 0 1px 2px rgb(17 17 17 / 6%), 0 2px 8px rgb(17 17 17 / 5%);
   --focus: 0 0 0 3px var(--surface), 0 0 0 5px var(--primary-700);

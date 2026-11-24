@@ -25,7 +25,7 @@ export function watchConsole(page: Page) {
   return errors;
 }
 
-export async function openApp(page: Page, path = "/") {
+export async function openApp(page: Page, path = "/#analisis") {
   await page.goto(path);
   await expect(page.getByTestId("model-status")).toContainText("Modelo listo", { timeout: 90_000 });
 }

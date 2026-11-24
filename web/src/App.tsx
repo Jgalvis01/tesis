@@ -1,50 +1,71 @@
 import { useEffect, useState } from "react";
 import { About } from "./components/About";
-import { IconLesion, IconShield } from "./components/Icons";
+import { IconShield } from "./components/Icons";
+import { Landing } from "./components/Landing";
 import { Results } from "./components/Results";
-import { ModePanel, ProcessPanel } from "./components/SidePanel";
+import { ProcessPanel, Sidebar, VariableReference } from "./components/SidePanel";
 import { UploadPanel } from "./components/UploadPanel";
 import { useAnalysis } from "./state/useAnalysis";
 
-function useHashRoute() {
-  const [hash, setHash] = useState(() => window.location.hash);
+type Route = "inicio" | "analisis" | "acerca";
+
+function useHashRoute(): Route {
+  const read = (): Route => (window.location.hash === "#analisis" ? "analisis" : window.location.hash === "#acerca" ? "acerca" : "inicio");
+  const [route, setRoute] = useState<Route>(read);
   useEffect(() => {
-    const on = () => setHash(window.location.hash);
+    const on = () => setRoute(read());
     window.addEventListener("hashchange", on);
     return () => window.removeEventListener("hashchange", on);
   }, []);
-  return hash;
+  return route;
 }
+
+const TITLES: Record<Route, string> = {
+  inicio: "Sistema de apoyo al diagnóstico de melanoma",
+  analisis: "Análisis · Apoyo al diagnóstico de melanoma",
+  acerca: "Acerca del modelo · Apoyo al diagnóstico de melanoma",
+};
 
 export function App() {
   const a = useAnalysis();
   const route = useHashRoute();
-  const about = route === "#acerca";
 
   useEffect(() => {
-    document.title = about ? "Acerca del modelo · Apoyo al diagnóstico de melanoma" : "Sistema de apoyo al diagnóstico de melanoma";
+    document.title = TITLES[route];
     window.scrollTo(0, 0);
-  }, [about]);
+  }, [route]);
+
+  if (route === "inicio") return <Landing manifest={a.manifest} modelReady={a.model.status === "ready"} />;
+
+  const tab = (r: Route, label: string, href: string) => (
+    <a href={href} className={route === r ? "is-active" : undefined} aria-current={route === r ? "page" : undefined}>
+      {label}
+    </a>
+  );
 
   return (
-    <>
+    <div className="theme-dark app-shell">
       <a className="skip-link" href="#contenido">
         Saltar al contenido
       </a>
-      <header className="site-header">
-        <div className="container">
-          <div className="brand">
-            <span className="brand-mark">
-              <IconLesion />
-            </span>
-            <div>
-              <h1>Sistema de apoyo al diagnóstico de melanoma</h1>
-              <p>Prototipo de investigación — Trabajo de grado, Pontificia Universidad Javeriana Cali</p>
-            </div>
-          </div>
-          <nav className="header-nav" aria-label="Principal">
-            {about ? <a href="#">Volver al análisis</a> : <a href="#acerca">Acerca del modelo</a>}
-          </nav>
+      <header className="app-bar">
+        <a className="wordmark" href="#">
+          <span className="wordmark-text">Detector de melanoma</span>
+          <span className="sr-only"> — ir al inicio</span>
+        </a>
+        <nav className="header-nav app-tabs" aria-label="Principal">
+          {tab("analisis", "Análisis", "#analisis")}
+          {tab("acerca", "Documentación", "#acerca")}
+        </nav>
+        <div className="app-bar-actions">
+          <a className="btn btn-outline btn-sm" href="#">
+            Inicio
+          </a>
+          {route === "acerca" && (
+            <a className="btn btn-primary btn-sm" href="#analisis">
+              Analizar
+            </a>
+          )}
         </div>
       </header>
       <aside className="disclaimer" aria-label="Aviso importante">
@@ -57,35 +78,34 @@ export function App() {
         </div>
       </aside>
 
-      <main id="contenido" tabIndex={-1}>
-        <div className="container">
-          {about ? (
+      <div className="dash-body">
+        <Sidebar a={a} route={route} />
+        <main id="contenido" tabIndex={-1} className="dash-main">
+          <h1 className="sr-only">Sistema de apoyo al diagnóstico de melanoma</h1>
+          {route === "acerca" ? (
             <About manifest={a.manifest} />
           ) : (
             <div className="stack">
-              <div className="grid-2 no-print">
+              <VariableReference a={a} />
+              <div className="canvas-panel no-print">
                 <UploadPanel a={a} />
-                <div className="stack">
-                  <ModePanel a={a} />
-                  <ProcessPanel a={a} />
-                </div>
+                <ProcessPanel a={a} />
               </div>
               {a.manifest && <Results a={a} />}
             </div>
           )}
-        </div>
-      </main>
-      <footer className="site-footer">
-        <div className="container">
-          {a.manifest ? (
-            <>
-              Modelo {a.manifest.name} v{a.manifest.version} · MobileNetV3Large, 384 px · Datos: HAM10000 (Tschandl et al., 2018), CC BY-NC 4.0.
-            </>
-          ) : (
-            "Cargando la información del modelo…"
-          )}
-        </div>
-      </footer>
-    </>
+          <footer className="site-footer">
+            {a.manifest ? (
+              <>
+                Modelo {a.manifest.name} v{a.manifest.version} · MobileNetV3Large, 384 px · Datos: HAM10000 (Tschandl et al., 2018), CC BY-NC
+                4.0 · Trabajo de grado, Pontificia Universidad Javeriana Cali.
+              </>
+            ) : (
+              "Cargando la información del modelo…"
+            )}
+          </footer>
+        </main>
+      </div>
+    </div>
   );
 }

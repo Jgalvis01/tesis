@@ -62,6 +62,62 @@ export const IconShield = ({ size = 18 }: P) => (
   </svg>
 );
 
+export const IconPlay = ({ size = 20 }: P) => (
+  <svg {...base(size)} fill="currentColor" stroke="none">
+    <path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5Z" />
+  </svg>
+);
+
+export const IconStop = ({ size = 18 }: P) => (
+  <svg {...base(size)} fill="currentColor" stroke="none">
+    <rect x="6" y="6" width="12" height="12" rx="2" />
+  </svg>
+);
+
+export const IconReset = ({ size = 18 }: P) => (
+  <svg {...base(size)}>
+    <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+    <path d="M3 3v5h5" />
+  </svg>
+);
+
+export const IconLayers = ({ size = 18 }: P) => (
+  <svg {...base(size)}>
+    <path d="m12 3 9 5-9 5-9-5 9-5Z" />
+    <path d="m3 13 9 5 9-5" />
+  </svg>
+);
+
+export const IconSliders = ({ size = 18 }: P) => (
+  <svg {...base(size)}>
+    <path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0" />
+    <circle cx="16" cy="6" r="2" />
+    <circle cx="10" cy="12" r="2" />
+    <circle cx="18" cy="18" r="2" />
+  </svg>
+);
+
+export const IconTable = ({ size = 18 }: P) => (
+  <svg {...base(size)}>
+    <rect x="3" y="4" width="18" height="16" rx="2" />
+    <path d="M3 10h18M9 10v10" />
+  </svg>
+);
+
+export const IconDoc = ({ size = 18 }: P) => (
+  <svg {...base(size)}>
+    <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z" />
+    <path d="M14 3v5h5M9 13h6M9 17h6" />
+  </svg>
+);
+
+export const IconFlask = ({ size = 18 }: P) => (
+  <svg {...base(size)}>
+    <path d="M9 3h6M10 3v6L4.5 18.5A1.7 1.7 0 0 0 6 21h12a1.7 1.7 0 0 0 1.5-2.5L14 9V3" />
+    <path d="M7 15h10" />
+  </svg>
+);
+
 export const IconSort = ({ dir }: { dir: "asc" | "desc" | null }) => (
   <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" focusable="false">
     <path d="M6 1.5 9 5H3l3-3.5Z" fill={dir === "asc" ? "currentColor" : "#9aa8b6"} />

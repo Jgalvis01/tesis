@@ -54,7 +54,7 @@ a {
   left: var(--gutter);
   top: -40px;
   background: var(--primary-700);
-  color: #fff;
+  color: var(--on-primary);
   padding: 8px 12px;
   border-radius: var(--radius-sm);
   z-index: 10;
@@ -191,7 +191,7 @@ main {
 }
 .btn-primary {
   background: var(--primary-700);
-  color: #fff;
+  color: var(--on-primary);
 }
 .btn-primary:hover {
   background: #174a6d;
@@ -247,7 +247,7 @@ main {
   color: var(--text);
   text-align: left;
   font-size: 0.9375rem;
-  border: 1px solid #f1d9a8;
+  border: 1px solid var(--warn-border);
 }
 .notice svg {
   flex: none;
@@ -256,7 +256,7 @@ main {
 }
 .notice-error {
   background: var(--alert-bg);
-  border-color: #f4c7c3;
+  border-color: var(--alert-border);
 }
 .notice-error svg {
   color: var(--alert);
@@ -422,14 +422,14 @@ details.rejected li span {
 }
 .stat-alert {
   background: var(--alert-bg);
-  border-color: #f4c7c3;
+  border-color: var(--alert-border);
 }
 .stat-alert .stat-value {
   color: var(--alert);
 }
 .stat-warn {
   background: var(--warn-bg);
-  border-color: #f1d9a8;
+  border-color: var(--warn-border);
 }
 .stat-warn .stat-value {
   color: var(--warn);
@@ -484,7 +484,7 @@ table.results {
   white-space: nowrap;
 }
 .results tbody tr:nth-child(even) {
-  background: #f8fbfd;
+  background: var(--row-alt);
 }
 .results tbody tr:hover {
   background: var(--primary-50);
@@ -556,7 +556,7 @@ table.results {
 .badge-alert {
   background: var(--alert-bg);
   color: var(--alert);
-  border-color: #f4c7c3;
+  border-color: var(--alert-border);
 }
 .badge-ok {
   background: var(--primary-50);
@@ -566,7 +566,7 @@ table.results {
 .badge-warn {
   background: var(--warn-bg);
   color: var(--warn);
-  border-color: #f1d9a8;
+  border-color: var(--warn-border);
 }
 .badge-neutral {
   background: var(--primary-50);

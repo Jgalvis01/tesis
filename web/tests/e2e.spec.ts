@@ -23,7 +23,7 @@ test.describe("cabeceras y CSP", () => {
     page.on("response", (r) => {
       if (/\/assets\/inference\.worker-[\w-]+\.js$/.test(new URL(r.url()).pathname)) workerCsp.push(r.headers()["content-security-policy"] ?? "");
     });
-    const resp = await page.goto("/");
+    const resp = await page.goto("/#analisis");
     const csp = resp!.headers()["content-security-policy"];
     expect(csp).toContain("script-src 'self' 'wasm-unsafe-eval'");
     expect(csp).not.toContain("'unsafe-eval'");

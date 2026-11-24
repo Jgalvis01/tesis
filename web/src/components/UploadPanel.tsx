@@ -24,11 +24,21 @@ export function UploadPanel({ a }: { a: Analysis }) {
   const pick = (ref: React.RefObject<HTMLInputElement | null>) => () => ref.current?.click();
 
   return (
-    <section className="card" aria-labelledby="carga-titulo">
-      <h2 id="carga-titulo" className="card-title">
-        1. Cargar imágenes
+    <section className="canvas" aria-labelledby="carga-titulo">
+      <div className="canvas-chips" aria-hidden="true">
+        <div className="chip">
+          <span className="chip-label">Imágenes válidas</span>
+          <span className="chip-value">{a.accepted.length}</span>
+        </div>
+        <div className="chip">
+          <span className="chip-label">Límite por carga</span>
+          <span className="chip-value">{MAX_IMAGES} · 500 MB</span>
+        </div>
+      </div>
+      <h2 id="carga-titulo" className="canvas-title">
+        Carga de imágenes
       </h2>
-      <p className="card-sub">Una imagen, varias, una carpeta con subcarpetas o un archivo ZIP (máximo {MAX_IMAGES} imágenes y 500 MB por carga).</p>
+      <p className="card-sub canvas-sub">Una imagen, varias, una carpeta con subcarpetas o un archivo ZIP (máximo {MAX_IMAGES} imágenes y 500 MB por carga).</p>
 
       <div
         className={`dropzone${over ? " is-over" : ""}`}

@@ -50,7 +50,7 @@ export function App() {
       </a>
       <header className="app-bar">
         <a className="wordmark" href="#">
-          <span className="wordmark-text">Detector de melanoma</span>
+          <span className="wordmark-text">Apoyo al diagnóstico</span>
           <span className="sr-only"> — ir al inicio</span>
         </a>
         <nav className="header-nav app-tabs" aria-label="Principal">

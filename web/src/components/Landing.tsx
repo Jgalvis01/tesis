@@ -153,7 +153,7 @@ export function Landing({ manifest: m, modelReady }: { manifest: ModelManifest |
       <header className="land-nav">
         <a className="land-brand" href="#">
           <span className="brand-dot" aria-hidden="true" />
-          Detector de melanoma
+          Apoyo al diagnóstico
         </a>
         <nav aria-label="Principal" className="land-links">
           <a href="#" aria-current="page" className="is-active">

@@ -1,18 +1,158 @@
+import { useEffect, useRef, useState } from "react";
 import { pct } from "../lib/format";
 import type { ModelManifest } from "../lib/manifest";
 import { IconFlask, IconLayers, IconShield, IconTable, IconUpload } from "./Icons";
 
 const num = (v: number, d = 2) => v.toLocaleString("es-CO", { minimumFractionDigits: d, maximumFractionDigits: d });
+const IMG = "/img/ham";
+const CREDIT = "Imágenes de HAM10000 (Tschandl et al., 2018), CC BY-NC 4.0; subconjunto de entrenamiento.";
+
+const reducedMotion = () => typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+
+/** Muestra los elementos con data-reveal cuando entran en pantalla. */
+function useReveal(root: React.RefObject<HTMLElement | null>, key: unknown) {
+  useEffect(() => {
+    const els = Array.from(root.current?.querySelectorAll<HTMLElement>("[data-reveal]:not(.is-visible)") ?? []);
+    if (reducedMotion() || !("IntersectionObserver" in window)) {
+      els.forEach((e) => e.classList.add("is-visible"));
+      return;
+    }
+    const io = new IntersectionObserver(
+      (entries) =>
+        entries.forEach((en) => {
+          if (en.isIntersecting) {
+            en.target.classList.add("is-visible");
+            io.unobserve(en.target);
+          }
+        }),
+      { threshold: 0.15, rootMargin: "0px 0px -40px 0px" },
+    );
+    els.forEach((e) => io.observe(e));
+    return () => io.disconnect();
+  }, [root, key]);
+}
+
+/** Cifra que sube desde 0 cuando entra en pantalla. */
+function CountUp({ value, decimals = 0, suffix = "" }: { value: number; decimals?: number; suffix?: string }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const [shown, setShown] = useState(reducedMotion() ? value : 0);
+  useEffect(() => {
+    if (reducedMotion()) return setShown(value);
+    const el = ref.current;
+    if (!el) return;
+    let raf = 0;
+    const io = new IntersectionObserver(([en]) => {
+      if (!en.isIntersecting) return;
+      io.disconnect();
+      const t0 = performance.now();
+      const dur = 1400;
+      const tick = (t: number) => {
+        const k = Math.min(1, (t - t0) / dur);
+        setShown(value * (1 - Math.pow(1 - k, 3)));
+        if (k < 1) raf = requestAnimationFrame(tick);
+      };
+      raf = requestAnimationFrame(tick);
+    });
+    io.observe(el);
+    return () => {
+      io.disconnect();
+      cancelAnimationFrame(raf);
+    };
+  }, [value]);
+  return (
+    <span ref={ref} aria-hidden="true">
+      {num(shown, decimals)}
+      {suffix}
+    </span>
+  );
+}
+
+const STAGES = [
+  { key: "original", src: `${IMG}/pre_original.webp`, title: "Original", text: "Redimensionada a 384 × 384 px con relleno negro (INTER_AREA)." },
+  { key: "mascara", src: `${IMG}/pre_mascara.webp`, title: "Máscara de vello", text: "Transformación black-hat con elemento en cruz de 17 × 17 y umbral 10." },
+  { key: "inpainting", src: `${IMG}/pre_inpainting.webp`, title: "Inpainting", text: "Los píxeles marcados se rellenan con el método de Telea (radio 1)." },
+  { key: "clahe", src: `${IMG}/pre_clahe.webp`, title: "CLAHE", text: "Ecualización adaptativa sobre la luminancia (límite 2,0; rejilla 8 × 8). Es la entrada del modelo." },
+];
+
+const CLASSES = [
+  { code: "mel", name: "Melanoma", n: 1113, alert: true },
+  { code: "nv", name: "Nevo melanocítico", n: 6705 },
+  { code: "bcc", name: "Carcinoma basocelular", n: 514 },
+  { code: "akiec", name: "Queratosis actínica", n: 327 },
+  { code: "bkl", name: "Lesión queratósica benigna", n: 1099 },
+  { code: "df", name: "Dermatofibroma", n: 115 },
+  { code: "vasc", name: "Lesión vascular", n: 142 },
+];
+
+function PipelineViewer() {
+  const [i, setI] = useState(0);
+  const [auto, setAuto] = useState(!reducedMotion());
+  useEffect(() => {
+    if (!auto) return;
+    const id = window.setInterval(() => setI((k) => (k + 1) % STAGES.length), 2800);
+    return () => window.clearInterval(id);
+  }, [auto]);
+  const s = STAGES[i];
+  return (
+    <figure className="viewer" data-reveal="right">
+      <div className="viewer-frame">
+        {STAGES.map((st, k) => (
+          <img
+            key={st.key}
+            src={st.src}
+            alt={k === i ? `ISIC_0028086, melanoma con vello: etapa ${st.title}` : ""}
+            aria-hidden={k === i ? undefined : true}
+            className={k === i ? "is-on" : undefined}
+            width={384}
+            height={384}
+            loading="lazy"
+            decoding="async"
+          />
+        ))}
+        <span className="viewer-scan" key={`scan-${i}`} aria-hidden="true" />
+        <span className="viewer-tag mono">ISIC_0028086 · mel</span>
+        <span className="viewer-step mono">
+          {String(i + 1).padStart(2, "0")} / {String(STAGES.length).padStart(2, "0")}
+        </span>
+      </div>
+      <div className="viewer-tabs" role="group" aria-label="Etapas del preprocesamiento">
+        {STAGES.map((st, k) => (
+          <button
+            key={st.key}
+            type="button"
+            className={k === i ? "is-active" : undefined}
+            aria-pressed={k === i}
+            onClick={() => {
+              setAuto(false);
+              setI(k);
+            }}
+          >
+            <span className="viewer-tab-n mono">{k + 1}</span> {st.title}
+            {k === i && auto && <span className="viewer-tab-bar" key={`bar-${i}`} aria-hidden="true" />}
+          </button>
+        ))}
+      </div>
+      <figcaption>
+        <strong>{s.title}.</strong> {s.text}
+        <span className="credit">{CREDIT}</span>
+      </figcaption>
+    </figure>
+  );
+}
 
 export function Landing({ manifest: m, modelReady }: { manifest: ModelManifest | null; modelReady: boolean }) {
+  const root = useRef<HTMLDivElement>(null);
+  useReveal(root, m);
   const alta = m?.test_metrics.alta_sensibilidad;
+
   return (
-    <div className="landing">
+    <div className="landing" ref={root}>
       <a className="skip-link" href="#contenido">
         Saltar al contenido
       </a>
       <header className="land-nav">
         <a className="land-brand" href="#">
+          <span className="brand-dot" aria-hidden="true" />
           Detector de melanoma
         </a>
         <nav aria-label="Principal" className="land-links">
@@ -29,20 +169,39 @@ export function Landing({ manifest: m, modelReady }: { manifest: ModelManifest |
 
       <main id="contenido" tabIndex={-1}>
         <section className="hero" aria-labelledby="hero-titulo">
+          <div className="hero-bg" aria-hidden="true">
+            <img src={`${IMG}/hero_fondo.webp`} alt="" />
+            <span className="blob blob-1" />
+            <span className="blob blob-2" />
+            <span className="blob blob-3" />
+            {Array.from({ length: 14 }).map((_, k) => (
+              <span
+                key={k}
+                className="bubble"
+                style={{
+                  ["--k" as string]: k,
+                  ["--s" as string]: `${8 + ((k * 7) % 5) * 6}px`,
+                  ["--t" as string]: `${9 + ((k * 5) % 7) * 1.3}s`,
+                }}
+              />
+            ))}
+          </div>
           <div className="hero-inner">
-            <p className="hero-badge">Prototipo de investigación · Modelo {m ? `v${m.version}` : "…"}</p>
-            <h1 id="hero-titulo">
+            <p className="hero-badge anim-in" style={{ ["--d" as string]: "0ms" }}>
+              <span className="badge-pulse" aria-hidden="true" /> Prototipo de investigación · Modelo {m ? `v${m.version}` : "…"}
+            </p>
+            <h1 id="hero-titulo" className="anim-in" style={{ ["--d" as string]: "120ms" }}>
               Apoyo al diagnóstico
               <br />
               de <span className="hero-accent">melanoma</span>
             </h1>
-            <p className="hero-sub">
+            <p className="hero-sub anim-in" style={{ ["--d" as string]: "260ms" }}>
               Clasificación de imágenes dermatoscópicas en siete clases con aprendizaje profundo, ejecutada en el navegador. Las imágenes no salen de
               su dispositivo.
             </p>
-            <div className="hero-cta">
-              <a className="btn btn-primary btn-lg" href="#analisis">
-                Iniciar análisis
+            <div className="hero-cta anim-in" style={{ ["--d" as string]: "400ms" }}>
+              <a className="btn btn-primary btn-lg btn-glow" href="#analisis">
+                Iniciar análisis <span aria-hidden="true">→</span>
               </a>
               <a className="btn btn-light btn-lg" href="#acerca">
                 Ver documentación
@@ -50,7 +209,7 @@ export function Landing({ manifest: m, modelReady }: { manifest: ModelManifest |
             </div>
           </div>
 
-          <aside className="live-card" aria-label="Parámetros del modelo">
+          <aside className="live-card anim-in" style={{ ["--d" as string]: "650ms" }} aria-label="Parámetros del modelo">
             <div className="live-card-head">
               <span>Parámetros del modelo</span>
               <span className={`live-dot${modelReady ? " is-ready" : ""}`} title={modelReady ? "Modelo cargado" : "Cargando el modelo"} />
@@ -73,11 +232,52 @@ export function Landing({ manifest: m, modelReady }: { manifest: ModelManifest |
                 <dd>{m ? num(m.thresholds.alta_sensibilidad) : "…"}</dd>
               </div>
             </dl>
+            <div className="live-wave" aria-hidden="true">
+              {Array.from({ length: 18 }).map((_, k) => (
+                <span key={k} style={{ ["--k" as string]: k, ["--h" as string]: `${20 + ((k * 37) % 80)}%` }} />
+              ))}
+            </div>
           </aside>
         </section>
 
+        <section className="metrics-band" aria-label="Cifras del proyecto">
+          <div className="metric" data-reveal>
+            <span className="metric-value mono">
+              <CountUp value={10015} />
+            </span>
+            <span className="sr-only">10.015</span>
+            <span className="metric-label">imágenes dermatoscópicas en HAM10000</span>
+          </div>
+          <div className="metric" data-reveal style={{ ["--d" as string]: "100ms" }}>
+            <span className="metric-value mono">
+              <CountUp value={7} />
+            </span>
+            <span className="sr-only">7</span>
+            <span className="metric-label">clases de lesión</span>
+          </div>
+          {alta && (
+            <>
+              <div className="metric" data-reveal style={{ ["--d" as string]: "200ms" }}>
+                <span className="metric-value mono">
+                  <CountUp value={100 * alta.mel_sensitivity} decimals={1} suffix=" %" />
+                </span>
+                <span className="sr-only">{pct(alta.mel_sensitivity)}</span>
+                <span className="metric-label">sensibilidad de melanoma en prueba (modo cribado)</span>
+              </div>
+              <div className="metric" data-reveal style={{ ["--d" as string]: "300ms" }}>
+                <span className="metric-value mono">
+                  <CountUp value={alta.mel_auc} decimals={3} />
+                </span>
+                <span className="sr-only">{num(alta.mel_auc, 3)}</span>
+                <span className="metric-label">AUC de melanoma frente al resto en prueba</span>
+              </div>
+            </>
+          )}
+        </section>
+
         <section className="land-section framework" aria-labelledby="marco-titulo">
-          <div className="framework-text">
+          <div className="framework-text" data-reveal="left">
+            <p className="eyebrow">Cómo se procesa cada imagen</p>
             <h2 id="marco-titulo">Marco computacional</h2>
             <p>
               Cada imagen pasa por la misma cadena de preprocesamiento usada en el entrenamiento: redimensionado a 384 × 384 px, filtro de mediana,
@@ -102,37 +302,60 @@ export function Landing({ manifest: m, modelReady }: { manifest: ModelManifest |
               Evaluado en HAM10000 e ISIC 2018
             </p>
           </div>
-          <figure className="framework-figure">
-            <PipelineArt />
-            <figcaption>Cadena de inferencia en el navegador: OpenCV.js para el preprocesamiento y ONNX Runtime Web para la red.</figcaption>
-          </figure>
+          <PipelineViewer />
+        </section>
+
+        <section className="land-section classes" aria-labelledby="clases-titulo">
+          <div className="section-head" data-reveal>
+            <p className="eyebrow">Conjunto de datos</p>
+            <h2 id="clases-titulo">Las siete clases que distingue el modelo</h2>
+            <p>Ejemplos reales de HAM10000. Entre paréntesis, el número de imágenes de cada clase en el conjunto (10.015 en total).</p>
+          </div>
+          <ul className="class-grid">
+            {CLASSES.map((c, k) => (
+              <li key={c.code} className={`class-card${c.alert ? " is-alert" : ""}`} data-reveal style={{ ["--d" as string]: `${k * 70}ms` }}>
+                <div className="class-img">
+                  <img src={`${IMG}/clase_${c.code}.webp`} alt={`Ejemplo de ${c.name.toLowerCase()} (HAM10000)`} width={360} height={360} loading="lazy" decoding="async" />
+                  <span className="class-code mono">{c.code}</span>
+                </div>
+                <div className="class-meta">
+                  <strong>{c.name}</strong>
+                  <span className="mono">({c.n.toLocaleString("es-CO")})</span>
+                </div>
+              </li>
+            ))}
+          </ul>
+          <p className="credit credit-center">{CREDIT}</p>
         </section>
 
         <section className="land-section steps" aria-labelledby="pasos-titulo">
-          <h2 id="pasos-titulo">Cómo funciona</h2>
+          <div className="section-head" data-reveal>
+            <p className="eyebrow">Uso</p>
+            <h2 id="pasos-titulo">Cómo funciona</h2>
+          </div>
           <ol className="step-cards">
-            <li>
-              <span className="step-icon">
-                <IconUpload size={20} />
-              </span>
-              <h3>Cargue las imágenes</h3>
-              <p>Una imagen, varias, una carpeta o un ZIP. JPG, PNG, BMP o WebP; hasta 500 imágenes por carga.</p>
-            </li>
-            <li>
-              <span className="step-icon">
-                <IconLayers size={20} />
-              </span>
-              <h3>Elija el modo y analice</h3>
-              <p>Alta sensibilidad para cribado o equilibrado para menos falsas alarmas. El cambio de modo no repite el análisis.</p>
-            </li>
-            <li>
-              <span className="step-icon">
-                <IconTable size={20} />
-              </span>
-              <h3>Revise y exporte</h3>
-              <p>Tabla con sospecha, probabilidad y clasificación; detalle por imagen; exportación a CSV y JSON.</p>
-            </li>
+            {[
+              { icon: <IconUpload size={20} />, t: "Cargue las imágenes", p: "Una imagen, varias, una carpeta o un ZIP. JPG, PNG, BMP o WebP; hasta 500 imágenes por carga." },
+              { icon: <IconLayers size={20} />, t: "Elija el modo y analice", p: "Alta sensibilidad para cribado o equilibrado para menos falsas alarmas. El cambio de modo no repite el análisis." },
+              { icon: <IconTable size={20} />, t: "Revise y exporte", p: "Tabla con sospecha, probabilidad y clasificación; detalle por imagen; exportación a CSV y JSON." },
+            ].map((s, k) => (
+              <li key={s.t} data-reveal data-n={`0${k + 1}`} style={{ ["--d" as string]: `${k * 120}ms` }}>
+                <span className="step-icon">{s.icon}</span>
+                <h3>{s.t}</h3>
+                <p>{s.p}</p>
+              </li>
+            ))}
           </ol>
+        </section>
+
+        <section className="cta-band" aria-labelledby="cta-titulo" data-reveal>
+          <div>
+            <h2 id="cta-titulo">Analice sus imágenes dermatoscópicas</h2>
+            <p>El modelo se descarga una vez (13 MB) y todo el procesamiento ocurre en su navegador.</p>
+          </div>
+          <a className="btn btn-primary btn-lg btn-glow" href="#analisis">
+            Iniciar análisis <span aria-hidden="true">→</span>
+          </a>
         </section>
       </main>
 
@@ -146,67 +369,5 @@ export function Landing({ manifest: m, modelReady }: { manifest: ModelManifest |
         </p>
       </footer>
     </div>
-  );
-}
-
-/** Ilustración propia (SVG): lesión estilizada → preprocesamiento → red → probabilidades. */
-function PipelineArt() {
-  const bars = [0.12, 0.08, 0.2, 0.05, 0.62, 0.3, 0.04];
-  return (
-    <svg className="pipeline-art" viewBox="0 0 480 360" role="img" aria-label="Esquema de la cadena de inferencia">
-      <defs>
-        <radialGradient id="lesion" cx="45%" cy="45%" r="60%">
-          <stop offset="0" stopColor="#3b2a2a" />
-          <stop offset="0.55" stopColor="#6b4a3e" />
-          <stop offset="1" stopColor="#c99a82" />
-        </radialGradient>
-        <linearGradient id="panel" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#0d2b36" />
-          <stop offset="1" stopColor="#123d4a" />
-        </linearGradient>
-        <radialGradient id="glow" cx="50%" cy="40%" r="60%">
-          <stop offset="0" stopColor="#22d3ee" stopOpacity="0.28" />
-          <stop offset="1" stopColor="#22d3ee" stopOpacity="0" />
-        </radialGradient>
-      </defs>
-      <rect width="480" height="360" rx="6" fill="url(#panel)" />
-      <rect width="480" height="360" rx="6" fill="url(#glow)" />
-      {Array.from({ length: 12 }).map((_, i) => (
-        <line key={`v${i}`} x1={40 * i} y1="0" x2={40 * i} y2="360" stroke="#22d3ee" strokeOpacity="0.06" />
-      ))}
-      {Array.from({ length: 9 }).map((_, i) => (
-        <line key={`h${i}`} x1="0" y1={40 * i} x2="480" y2={40 * i} stroke="#22d3ee" strokeOpacity="0.06" />
-      ))}
-      {/* Campo dermatoscópico */}
-      <circle cx="104" cy="150" r="72" fill="#e9c8b4" />
-      <circle cx="104" cy="150" r="72" fill="none" stroke="#000" strokeOpacity="0.55" strokeWidth="10" />
-      <path d="M78 118c18-20 52-14 62 6s4 46-16 56-48 6-56-14-8-30 10-48Z" fill="url(#lesion)" />
-      <path d="M60 120l40 50M70 190l60-80M120 108l12 70" stroke="#3a2418" strokeWidth="1.4" strokeOpacity="0.7" />
-      {/* Etapas */}
-      {["Mediana", "Vello", "CLAHE"].map((t, i) => (
-        <g key={t} transform={`translate(196 ${92 + i * 42})`}>
-          <rect width="92" height="30" rx="4" fill="#0b1f28" stroke="#22d3ee" strokeOpacity="0.55" />
-          <text x="46" y="20" textAnchor="middle" fontFamily="JetBrains Mono, monospace" fontSize="12" fill="#a5f3fc">
-            {t}
-          </text>
-        </g>
-      ))}
-      <path d="M180 150h12M288 150h16" stroke="#22d3ee" strokeWidth="1.5" />
-      {/* Red */}
-      {[0, 1, 2, 3].map((i) => (
-        <rect key={i} x={308 + i * 16} y={110 + i * 6} width="10" height={80 - i * 12} rx="2" fill="#22d3ee" fillOpacity={0.35 + i * 0.15} />
-      ))}
-      <path d="M372 150h12" stroke="#22d3ee" strokeWidth="1.5" />
-      {/* Probabilidades */}
-      {bars.map((v, i) => (
-        <rect key={i} x={390} y={98 + i * 15} width={70 * v + 2} height="9" rx="2" fill={i === 4 ? "#fb923c" : "#67e8f9"} fillOpacity={i === 4 ? 1 : 0.7} />
-      ))}
-      <text x="24" y="320" fontFamily="JetBrains Mono, monospace" fontSize="12" fill="#67e8f9" fillOpacity="0.8">
-        p_cal = softmax(z / T) · 7 clases
-      </text>
-      <text x="456" y="320" textAnchor="end" fontFamily="JetBrains Mono, monospace" fontSize="12" fill="#fdba74">
-        mel ≥ t
-      </text>
-    </svg>
   );
 }

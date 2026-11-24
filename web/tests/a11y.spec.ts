@@ -54,6 +54,8 @@ test("estados principales sin violaciones graves o críticas", async ({ page, br
 });
 
 async function auditStates(page: Page, browser: import("@playwright/test").Browser) {
+  // Las animaciones de entrada cambian la opacidad durante ~1 s; axe mide el estado final (sin movimiento).
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toContainText("melanoma");
   expect(serious(await audit(page, "Página de inicio"))).toEqual([]);
@@ -80,7 +82,7 @@ async function auditStates(page: Page, browser: import("@playwright/test").Brows
   await expect(page.getByRole("heading", { name: "Acerca del modelo" })).toBeVisible();
   expect(serious(await audit(page, "Acerca del modelo"))).toEqual([]);
 
-  const mobileCtx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const mobileCtx = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: "reduce" });
   const mobile = await mobileCtx.newPage();
   await openApp(mobile);
   await mobile.getByTestId("input-multi").setInputFiles(["sintetica_01.jpg", "sintetica_02.png"].map((f) => join(ASSETS, f)));

@@ -15,8 +15,8 @@ function cell(m: ModeTestMetrics, k: keyof ModeTestMetrics) {
   const ci = m.ci95[k as string];
   return (
     <>
-      <span className="num">{v.toFixed(3)}</span>
-      {ci && <span className="muted small num"> [{ci[0].toFixed(3)}, {ci[1].toFixed(3)}]</span>}
+      <span className="num">{v.toFixed(3).replace(".", ",")}</span>
+      {ci && <span className="muted small num"> [{ci[0].toFixed(3).replace(".", ",")}; {ci[1].toFixed(3).replace(".", ",")}]</span>}
     </>
   );
 }
@@ -35,7 +35,7 @@ export function About({ manifest: m }: { manifest: ModelManifest | null }) {
       <h3>Arquitectura</h3>
       <ul>
         <li>
-          MobileNetV3Large preentrenada en ImageNet, con cabezal GAP → Dropout 0.3 → Dense 256 (ReLU) → Dropout 0.2 → softmax de 7 clases; 3.24 M
+          MobileNetV3Large preentrenada en ImageNet, con cabezal GAP → Dropout 0,3 → Dense 256 (ReLU) → Dropout 0,2 → softmax de 7 clases; 3,24 M
           de parámetros; entrada de 384 × 384 px.
         </li>
         <li>
@@ -43,7 +43,7 @@ export function About({ manifest: m }: { manifest: ModelManifest | null }) {
           inpainting) y CLAHE sobre la luminancia (OpenCV {m.preprocessing.opencv_version}).
         </li>
         <li>
-          Calibración por temperatura (T = {m.temperature.toFixed(4)}) ajustada en validación. Regla: melanoma si la probabilidad calibrada de
+          Calibración por temperatura (T = {m.temperature.toFixed(4).replace(".", ",")}) ajustada en validación. Regla: melanoma si la probabilidad calibrada de
           melanoma alcanza el umbral del modo; si no, la clase más probable entre las otras seis.
         </li>
         <li>
@@ -54,8 +54,8 @@ export function About({ manifest: m }: { manifest: ModelManifest | null }) {
 
       <h3>Datos</h3>
       <p>
-        HAM10000: 10,015 imágenes dermatoscópicas de 7 tipos de lesión. Partición agrupada por lesión (todas las imágenes de una misma lesión
-        quedan en el mismo conjunto): 7,153 de entrenamiento, 1,431 de validación y 1,431 de prueba.
+        HAM10000: 10.015 imágenes dermatoscópicas de 7 tipos de lesión. Partición agrupada por lesión (todas las imágenes de una misma lesión
+        quedan en el mismo conjunto): 7.153 de entrenamiento, 1.431 de validación y 1.431 de prueba.
       </p>
 
       <h3>Regla de selección</h3>
@@ -132,7 +132,7 @@ export function About({ manifest: m }: { manifest: ModelManifest | null }) {
           son inestables, como muestran los intervalos de confianza.
         </li>
         <li>
-          <strong>Caída de validación a prueba:</strong> la Macro-F1 baja 0.08–0.10 entre validación y prueba.
+          <strong>Caída de validación a prueba:</strong> la Macro-F1 baja 0,08–0,10 entre validación y prueba.
         </li>
         <li>
           <strong>Segundo uso del conjunto de prueba:</strong> ya se había abierto en una fase anterior, así que estas cifras no son una estimación

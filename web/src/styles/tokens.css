@@ -1,4 +1,4 @@
-/* Tokens de diseño. Tema claro (página de inicio) por defecto; el tablero usa .theme-dark (theme.css). */
+/* Tokens de diseño. Tema claro (página de inicio) por defecto; el tablero (.theme-app, theme.css) usa la misma paleta. */
 :root {
   --bg: #f1f4f6;
   --surface: #ffffff;

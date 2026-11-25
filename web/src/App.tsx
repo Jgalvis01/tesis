@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { flushSync } from "react-dom";
 import { About } from "./components/About";
 import { IconShield } from "./components/Icons";
 import { Landing } from "./components/Landing";
@@ -9,11 +10,21 @@ import { useAnalysis } from "./state/useAnalysis";
 
 type Route = "inicio" | "analisis" | "acerca";
 
+const SUPPORTS_VT = typeof document !== "undefined" && "startViewTransition" in document;
+
 function useHashRoute(): Route {
   const read = (): Route => (window.location.hash === "#analisis" ? "analisis" : window.location.hash === "#acerca" ? "acerca" : "inicio");
   const [route, setRoute] = useState<Route>(read);
   useEffect(() => {
-    const on = () => setRoute(read());
+    // Transición entre vistas con la View Transitions API (fundido y desplazamiento, ver motion.css).
+    // Sin soporte o con movimiento reducido, el cambio es inmediato y el contenido usa la animación .page-enter.
+    const on = () => {
+      const next = read();
+      const doc = document as Document & { startViewTransition?: (cb: () => void) => unknown };
+      const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+      if (doc.startViewTransition && !reduce) doc.startViewTransition(() => flushSync(() => setRoute(next)));
+      else setRoute(next);
+    };
     window.addEventListener("hashchange", on);
     return () => window.removeEventListener("hashchange", on);
   }, []);
@@ -44,7 +55,7 @@ export function App() {
   );
 
   return (
-    <div className="theme-dark app-shell">
+    <div className="theme-app app-shell">
       <a className="skip-link" href="#contenido">
         Saltar al contenido
       </a>
@@ -80,7 +91,7 @@ export function App() {
 
       <div className="dash-body">
         <Sidebar a={a} route={route} />
-        <main id="contenido" tabIndex={-1} className="dash-main">
+        <main id="contenido" tabIndex={-1} className={SUPPORTS_VT ? "dash-main" : "dash-main page-enter"} key={route}>
           <h1 className="sr-only">Sistema de apoyo al diagnóstico de melanoma</h1>
           {route === "acerca" ? (
             <About manifest={a.manifest} />

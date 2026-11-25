@@ -1,6 +1,6 @@
 # Accesibilidad de la app web (axe-core)
 
-Generado: 2026-11-24T20:27:36.188Z · Chromium · reglas: wcag2a, wcag2aa, wcag21a, wcag21aa, wcag22aa, best-practice
+Generado: 2026-11-25T17:11:43.905Z · Chromium · reglas: wcag2a, wcag2aa, wcag21a, wcag21aa, wcag22aa, best-practice
 
 | Estado | Reglas que pasan | Violaciones (todas) | Graves o críticas |
 |---|---|---|---|

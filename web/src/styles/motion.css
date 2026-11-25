@@ -512,9 +512,9 @@
 /* =====================================================================
    Tablero
    ===================================================================== */
-.theme-dark .var-card,
-.theme-dark .stat,
-.theme-dark .mode-option,
+.theme-app .var-card,
+.theme-app .stat,
+.theme-app .mode-option,
 .param-list div {
   transition:
     transform 0.3s var(--ease-out),
@@ -522,18 +522,18 @@
     background 0.3s,
     box-shadow 0.3s;
 }
-.theme-dark .var-card:hover {
+.theme-app .var-card:hover {
   transform: translateY(-3px);
-  border-color: #2f6f86;
+  border-color: #7cc7d6;
   box-shadow: 0 14px 30px -18px rgb(34 211 238 / 45%);
 }
-.theme-dark .var-card {
-  background: linear-gradient(160deg, #1a2639, #151f30);
+.theme-app .var-card {
+  background: linear-gradient(160deg, #ffffff, #f7fafb);
 }
 .canvas-panel {
-  box-shadow: 0 30px 60px -40px rgb(0 0 0 / 80%);
+  box-shadow: 0 30px 60px -40px rgb(17 24 28 / 18%);
 }
-.theme-dark .dropzone {
+.theme-app .dropzone {
   position: relative;
   overflow: hidden;
   background-size:
@@ -541,35 +541,35 @@
     32px 32px,
     220% 220%;
 }
-.theme-dark .dropzone::before {
+.theme-app .dropzone::before {
   content: "";
   position: absolute;
   left: 0;
   right: 0;
   top: 0;
   height: 40%;
-  background: linear-gradient(180deg, rgb(103 232 249 / 0%), rgb(103 232 249 / 10%) 90%, rgb(103 232 249 / 40%));
-  border-bottom: 1px solid rgb(103 232 249 / 45%);
+  background: linear-gradient(180deg, rgb(6 182 212 / 0%), rgb(6 182 212 / 8%) 90%, rgb(6 182 212 / 30%));
+  border-bottom: 1px solid rgb(6 182 212 / 40%);
   transform: translateY(-110%);
   pointer-events: none;
 }
-.theme-dark .dropzone > * {
+.theme-app .dropzone > * {
   position: relative;
 }
-.theme-dark .dropzone-icon {
+.theme-app .dropzone-icon {
   display: inline-grid;
   place-items: center;
   width: 64px;
   height: 64px;
   border-radius: 50%;
-  background: rgb(8 20 32 / 45%);
-  border: 1px solid rgb(165 243 252 / 35%);
+  background: rgb(255 255 255 / 85%);
+  border: 1px solid #b9dbe4;
 }
-.theme-dark .stat {
+.theme-app .stat {
   position: relative;
   overflow: hidden;
 }
-.theme-dark .stat::after {
+.theme-app .stat::after {
   content: "";
   position: absolute;
   right: -30px;
@@ -579,29 +579,29 @@
   border-radius: 50%;
   background: radial-gradient(circle, rgb(34 211 238 / 18%), transparent 70%);
 }
-.theme-dark .stat-alert::after {
-  background: radial-gradient(circle, rgb(255 143 135 / 22%), transparent 70%);
+.theme-app .stat-alert::after {
+  background: radial-gradient(circle, rgb(180 35 24 / 12%), transparent 70%);
 }
-.theme-dark .stat-warn::after {
-  background: radial-gradient(circle, rgb(252 211 77 / 18%), transparent 70%);
+.theme-app .stat-warn::after {
+  background: radial-gradient(circle, rgb(138 83 0 / 12%), transparent 70%);
 }
-.theme-dark .stat:hover {
+.theme-app .stat:hover {
   transform: translateY(-2px);
 }
-.theme-dark .results tbody tr {
+.theme-app .results tbody tr {
   transition: background 0.2s;
 }
-.theme-dark .thumb {
+.theme-app .thumb {
   transition: transform 0.3s var(--ease-out);
 }
-.theme-dark .results tbody tr:hover .thumb {
+.theme-app .results tbody tr:hover .thumb {
   transform: scale(1.12);
 }
-.theme-dark .progress.is-running > div,
-.theme-dark .progress[role="progressbar"] > div {
+.theme-app .progress.is-running > div,
+.theme-app .progress[role="progressbar"] > div {
   background:
     repeating-linear-gradient(135deg, rgb(255 255 255 / 0%) 0 10px, rgb(255 255 255 / 22%) 10px 20px),
-    linear-gradient(90deg, #22d3ee, #67e8f9);
+    linear-gradient(90deg, #22d3ee, #22d3ee);
   background-size:
     28px 28px,
     100% 100%;
@@ -712,51 +712,51 @@
   .var-cards > li:nth-child(4) {
     animation-delay: 210ms;
   }
-  .theme-dark .dropzone {
+  .theme-app .dropzone {
     animation: gradient-pan 16s ease-in-out infinite alternate;
   }
-  .theme-dark .dropzone::before {
+  .theme-app .dropzone::before {
     animation: sweep 5.5s ease-in-out infinite;
   }
-  .theme-dark .dropzone.is-over::before {
+  .theme-app .dropzone.is-over::before {
     animation-duration: 1.4s;
   }
-  .theme-dark .dropzone-icon {
+  .theme-app .dropzone-icon {
     animation: float 4s ease-in-out infinite;
   }
   .play-btn:not(:disabled) {
     animation: glow 2.2s ease-in-out infinite;
   }
-  .theme-dark .progress[role="progressbar"] > div {
+  .theme-app .progress[role="progressbar"] > div {
     animation: stripes 0.8s linear infinite;
   }
-  .theme-dark .stat {
+  .theme-app .stat {
     animation: pop 0.55s var(--ease-spring) both;
   }
-  .theme-dark .stat:nth-child(2) {
+  .theme-app .stat:nth-child(2) {
     animation-delay: 60ms;
   }
-  .theme-dark .stat:nth-child(3) {
+  .theme-app .stat:nth-child(3) {
     animation-delay: 120ms;
   }
-  .theme-dark .stat:nth-child(4) {
+  .theme-app .stat:nth-child(4) {
     animation-delay: 180ms;
   }
-  .theme-dark .results tbody tr {
+  .theme-app .results tbody tr {
     animation: row-in 0.45s var(--ease-out) both;
   }
-  .theme-dark .results tbody tr:nth-child(1) { animation-delay: 0ms; }
-  .theme-dark .results tbody tr:nth-child(2) { animation-delay: 35ms; }
-  .theme-dark .results tbody tr:nth-child(3) { animation-delay: 70ms; }
-  .theme-dark .results tbody tr:nth-child(4) { animation-delay: 105ms; }
-  .theme-dark .results tbody tr:nth-child(5) { animation-delay: 140ms; }
-  .theme-dark .results tbody tr:nth-child(6) { animation-delay: 175ms; }
-  .theme-dark .results tbody tr:nth-child(7) { animation-delay: 210ms; }
-  .theme-dark .results tbody tr:nth-child(8) { animation-delay: 245ms; }
-  .theme-dark .results tbody tr:nth-child(9) { animation-delay: 280ms; }
-  .theme-dark .results tbody tr:nth-child(10) { animation-delay: 315ms; }
-  .theme-dark .results tbody tr:nth-child(n + 11) { animation-delay: 350ms; }
-  .theme-dark .results tr.is-suspect .badge-alert {
+  .theme-app .results tbody tr:nth-child(1) { animation-delay: 0ms; }
+  .theme-app .results tbody tr:nth-child(2) { animation-delay: 35ms; }
+  .theme-app .results tbody tr:nth-child(3) { animation-delay: 70ms; }
+  .theme-app .results tbody tr:nth-child(4) { animation-delay: 105ms; }
+  .theme-app .results tbody tr:nth-child(5) { animation-delay: 140ms; }
+  .theme-app .results tbody tr:nth-child(6) { animation-delay: 175ms; }
+  .theme-app .results tbody tr:nth-child(7) { animation-delay: 210ms; }
+  .theme-app .results tbody tr:nth-child(8) { animation-delay: 245ms; }
+  .theme-app .results tbody tr:nth-child(9) { animation-delay: 280ms; }
+  .theme-app .results tbody tr:nth-child(10) { animation-delay: 315ms; }
+  .theme-app .results tbody tr:nth-child(n + 11) { animation-delay: 350ms; }
+  .theme-app .results tr.is-suspect .badge-alert {
     animation: alert-pulse 2.4s ease-in-out infinite;
   }
   dialog.detail[open] {
@@ -851,11 +851,11 @@
 }
 @keyframes ping-green {
   0% {
-    box-shadow: 0 0 0 0 rgb(74 222 128 / 45%);
+    box-shadow: 0 0 0 0 rgb(21 128 61 / 35%);
   }
   70%,
   100% {
-    box-shadow: 0 0 0 8px rgb(74 222 128 / 0%);
+    box-shadow: 0 0 0 8px rgb(21 128 61 / 0%);
   }
 }
 @keyframes shimmer {
@@ -962,7 +962,7 @@
 }
 @keyframes alert-pulse {
   50% {
-    box-shadow: 0 0 0 4px rgb(255 143 135 / 14%);
+    box-shadow: 0 0 0 4px rgb(180 35 24 / 14%);
   }
 }
 @keyframes dialog-in {
@@ -1015,5 +1015,67 @@
   .bubble,
   .blob {
     display: none;
+  }
+}
+
+/* =====================================================================
+   Transición entre vistas (Inicio, Análisis, Documentación)
+   ===================================================================== */
+.app-bar {
+  view-transition-name: app-bar;
+}
+.sidebar {
+  view-transition-name: panel-lateral;
+}
+.dash-main {
+  view-transition-name: vista;
+}
+@media (prefers-reduced-motion: no-preference) {
+  ::view-transition-old(root) {
+    animation: vt-salida 0.32s cubic-bezier(0.4, 0, 1, 1) both;
+  }
+  ::view-transition-new(root) {
+    animation: vt-entrada 0.55s var(--ease-out) both;
+  }
+  ::view-transition-old(vista) {
+    animation: vt-salida-lateral 0.28s cubic-bezier(0.4, 0, 1, 1) both;
+  }
+  ::view-transition-new(vista) {
+    animation: vt-entrada-lateral 0.5s var(--ease-out) 0.06s both;
+  }
+  ::view-transition-group(app-bar),
+  ::view-transition-group(panel-lateral) {
+    animation-duration: 0.45s;
+  }
+  .page-enter {
+    animation: vt-entrada-lateral 0.5s var(--ease-out) both;
+  }
+}
+@keyframes vt-salida {
+  to {
+    opacity: 0;
+    transform: scale(0.985);
+    filter: blur(4px);
+  }
+}
+@keyframes vt-entrada {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(1.01);
+    filter: blur(6px);
+  }
+}
+@keyframes vt-salida-lateral {
+  to {
+    opacity: 0;
+    transform: translateX(-24px);
+    filter: blur(3px);
+  }
+}
+@keyframes vt-entrada-lateral {
+  from {
+    opacity: 0;
+    transform: translateX(28px);
+    filter: blur(4px);
   }
 }

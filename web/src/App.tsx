@@ -17,12 +17,12 @@ function useHashRoute(): Route {
   const [route, setRoute] = useState<Route>(read);
   useEffect(() => {
     // Transición entre vistas con la View Transitions API (fundido y desplazamiento, ver motion.css).
-    // Sin soporte o con movimiento reducido, el cambio es inmediato y el contenido usa la animación .page-enter.
+    // Sin soporte de la API, el contenido nuevo entra con la animación CSS .page-enter.
     const on = () => {
       const next = read();
       const doc = document as Document & { startViewTransition?: (cb: () => void) => unknown };
-      const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-      if (doc.startViewTransition && !reduce) doc.startViewTransition(() => flushSync(() => setRoute(next)));
+      // Con movimiento reducido la transición es solo un fundido (sin desplazamiento ni desenfoque).
+      if (doc.startViewTransition) doc.startViewTransition(() => flushSync(() => setRoute(next)));
       else setRoute(next);
     };
     window.addEventListener("hashchange", on);

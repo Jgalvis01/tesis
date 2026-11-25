@@ -1032,50 +1032,70 @@
 }
 @media (prefers-reduced-motion: no-preference) {
   ::view-transition-old(root) {
-    animation: vt-salida 0.32s cubic-bezier(0.4, 0, 1, 1) both;
+    animation: vt-salida 0.45s cubic-bezier(0.4, 0, 1, 1) both;
   }
   ::view-transition-new(root) {
-    animation: vt-entrada 0.55s var(--ease-out) both;
+    animation: vt-entrada 0.75s var(--ease-out) 0.12s both;
   }
   ::view-transition-old(vista) {
-    animation: vt-salida-lateral 0.28s cubic-bezier(0.4, 0, 1, 1) both;
+    animation: vt-salida-lateral 0.4s cubic-bezier(0.4, 0, 1, 1) both;
   }
   ::view-transition-new(vista) {
-    animation: vt-entrada-lateral 0.5s var(--ease-out) 0.06s both;
+    animation: vt-entrada-lateral 0.7s var(--ease-out) 0.15s both;
   }
   ::view-transition-group(app-bar),
   ::view-transition-group(panel-lateral) {
-    animation-duration: 0.45s;
+    animation-duration: 0.6s;
   }
   .page-enter {
-    animation: vt-entrada-lateral 0.5s var(--ease-out) both;
+    animation: vt-entrada-lateral 0.7s var(--ease-out) both;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(root),
+  ::view-transition-old(vista) {
+    animation: vt-fundido-salida 0.3s ease-out both;
+  }
+  ::view-transition-new(root),
+  ::view-transition-new(vista) {
+    animation: vt-fundido-entrada 0.45s ease-out 0.1s both;
+  }
+}
+@keyframes vt-fundido-salida {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes vt-fundido-entrada {
+  from {
+    opacity: 0;
   }
 }
 @keyframes vt-salida {
   to {
     opacity: 0;
-    transform: scale(0.985);
-    filter: blur(4px);
+    transform: scale(0.97);
+    filter: blur(8px);
   }
 }
 @keyframes vt-entrada {
   from {
     opacity: 0;
-    transform: translateY(18px) scale(1.01);
-    filter: blur(6px);
+    transform: translateY(32px) scale(1.02);
+    filter: blur(10px);
   }
 }
 @keyframes vt-salida-lateral {
   to {
     opacity: 0;
-    transform: translateX(-24px);
-    filter: blur(3px);
+    transform: translateX(-48px);
+    filter: blur(6px);
   }
 }
 @keyframes vt-entrada-lateral {
   from {
     opacity: 0;
-    transform: translateX(28px);
-    filter: blur(4px);
+    transform: translateX(56px);
+    filter: blur(8px);
   }
 }

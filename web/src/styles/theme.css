@@ -1129,7 +1129,7 @@ h3 {
 
 /* Columna lateral con fondo continuo aunque el contenido principal sea más alto. */
 .dash-body {
-  background: linear-gradient(90deg, #101928 0 272px, transparent 272px);
+  background: linear-gradient(90deg, #ffffff 0 272px, transparent 272px);
 }
 .theme-app .btn {
   text-transform: uppercase;

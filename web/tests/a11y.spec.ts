@@ -79,6 +79,7 @@ async function auditStates(page: Page, browser: import("@playwright/test").Brows
   await page.keyboard.press("Escape");
 
   await page.goto("/#acerca");
+  await expect(page.getByRole("heading", { level: 1, name: "Cómo funciona el sistema" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Acerca del modelo" })).toBeVisible();
   expect(serious(await audit(page, "Acerca del modelo"))).toEqual([]);
 

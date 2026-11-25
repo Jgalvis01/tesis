@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { flushSync } from "react-dom";
-import { About } from "./components/About";
+import { Docs } from "./components/Docs";
 import { IconShield } from "./components/Icons";
 import { Landing } from "./components/Landing";
 import { Results } from "./components/Results";
@@ -34,7 +34,7 @@ function useHashRoute(): Route {
 const TITLES: Record<Route, string> = {
   inicio: "Sistema de apoyo al diagnóstico de melanoma",
   analisis: "Análisis · Apoyo al diagnóstico de melanoma",
-  acerca: "Acerca del modelo · Apoyo al diagnóstico de melanoma",
+  acerca: "Documentación · Apoyo al diagnóstico de melanoma",
 };
 
 export function App() {
@@ -47,6 +47,7 @@ export function App() {
   }, [route]);
 
   if (route === "inicio") return <Landing manifest={a.manifest} modelReady={a.model.status === "ready"} />;
+  if (route === "acerca") return <Docs manifest={a.manifest} />;
 
   const tab = (r: Route, label: string, href: string) => (
     <a href={href} className={route === r ? "is-active" : undefined} aria-current={route === r ? "page" : undefined}>
@@ -72,11 +73,6 @@ export function App() {
           <a className="btn btn-outline btn-sm" href="#">
             Inicio
           </a>
-          {route === "acerca" && (
-            <a className="btn btn-primary btn-sm" href="#analisis">
-              Analizar
-            </a>
-          )}
         </div>
       </header>
       <aside className="disclaimer" aria-label="Aviso importante">
@@ -93,18 +89,14 @@ export function App() {
         <Sidebar a={a} route={route} />
         <main id="contenido" tabIndex={-1} className={SUPPORTS_VT ? "dash-main" : "dash-main page-enter"} key={route}>
           <h1 className="sr-only">Sistema de apoyo al diagnóstico de melanoma</h1>
-          {route === "acerca" ? (
-            <About manifest={a.manifest} />
-          ) : (
-            <div className="stack">
-              <VariableReference a={a} />
-              <div className="canvas-panel no-print">
-                <UploadPanel a={a} />
-                <ProcessPanel a={a} />
-              </div>
-              {a.manifest && <Results a={a} />}
+          <div className="stack">
+            <VariableReference a={a} />
+            <div className="canvas-panel no-print">
+              <UploadPanel a={a} />
+              <ProcessPanel a={a} />
             </div>
-          )}
+            {a.manifest && <Results a={a} />}
+          </div>
           <footer className="site-footer">
             {a.manifest ? (
               <>
